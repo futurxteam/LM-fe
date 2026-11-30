@@ -213,6 +213,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   const [metaAdAccountIdInput, setMetaAdAccountIdInput] = useState('')
   const [metaTokenInput, setMetaTokenInput] = useState('')
   const [metaFormsGroupByCampaign, setMetaFormsGroupByCampaign] = useState(true)
+  const [showOtherMetaCampaigns, setShowOtherMetaCampaigns] = useState(false)
   const [metaFormSearch, setMetaFormSearch] = useState('')
   const [expandedMetaCampaigns, setExpandedMetaCampaigns] = useState({})
   const [metaCampaignNotice, setMetaCampaignNotice] = useState('')
@@ -4999,6 +5000,58 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                             )}
                           </div>
 
+                          {/* Active Campaigns Only vs Show Others Toggle */}
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              background: '#f1f5f9',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: 6,
+                              padding: 2,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setShowOtherMetaCampaigns(false)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '4px 10px',
+                                borderRadius: 5,
+                                border: 'none',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                background: !showOtherMetaCampaigns ? '#dcfce7' : 'transparent',
+                                color: !showOtherMetaCampaigns ? '#166534' : '#64748b',
+                                boxShadow: !showOtherMetaCampaigns ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                              }}
+                            >
+                              <span>Active Only</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowOtherMetaCampaigns(true)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '4px 10px',
+                                borderRadius: 5,
+                                border: 'none',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                background: showOtherMetaCampaigns ? '#ffffff' : 'transparent',
+                                color: showOtherMetaCampaigns ? '#0f172a' : '#64748b',
+                                boxShadow: showOtherMetaCampaigns ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                              }}
+                            >
+                              <span>Show Others</span>
+                            </button>
+                          </div>
+
                           {/* View Toggle: Grouped by Campaign vs All Forms */}
                           <div
                             style={{
@@ -5161,6 +5214,10 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                             String(f.formName || '').toLowerCase().includes(q) ||
                             String(f.formId || '').toLowerCase().includes(q) ||
                             String(f.campaignName || '').toLowerCase().includes(q) ||
+                            (Array.isArray(f.linkedCampaigns) &&
+                              f.linkedCampaigns.some(lc =>
+                                String(lc.campaignName || '').toLowerCase().includes(q)
+                              )) ||
                             String(f.adName || '').toLowerCase().includes(q)
                         )
                       : metaForms
@@ -5339,26 +5396,66 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                     // Group visibleForms by Campaign Name
                     const groupMap = new Map()
                     visibleForms.forEach(form => {
-                      const rawCampaign = (form.campaignName || '').trim()
-                      const key = rawCampaign || '__UNLINKED__'
-                      if (!groupMap.has(key)) {
-                        groupMap.set(key, {
-                          key,
-                          label: rawCampaign || 'Other / No Campaign Linked Yet',
-                          isUnlinked: !rawCampaign,
-                          campaignStatus: form.campaignStatus || '',
-                          forms: [],
-                        })
+                      const linked =
+                        Array.isArray(form.linkedCampaigns) && form.linkedCampaigns.length > 0
+                          ? form.linkedCampaigns.filter(lc => (lc.campaignName || '').trim())
+                          : (form.campaignName || '').trim()
+                            ? [{ campaignName: form.campaignName.trim(), campaignStatus: form.campaignStatus || '' }]
+                            : []
+
+                      if (linked.length === 0) {
+                        const key = '__UNLINKED__'
+                        if (!groupMap.has(key)) {
+                          groupMap.set(key, {
+                            key,
+                            label: 'Other / No Campaign Linked Yet',
+                            isUnlinked: true,
+                            campaignStatus: '',
+                            forms: [],
+                          })
+                        }
+                        groupMap.get(key).forms.push(form)
+                        return
                       }
-                      const grp = groupMap.get(key)
-                      grp.forms.push(form)
-                      if (!grp.campaignStatus && form.campaignStatus) {
-                        grp.campaignStatus = form.campaignStatus
-                      }
+
+                      linked.forEach(lc => {
+                        const rawCampaign = (lc.campaignName || '').trim()
+                        // If searching by campaign name, only show matching campaign headers unless formName/id matched
+                        const matchesDirect =
+                          !q ||
+                          rawCampaign.toLowerCase().includes(q) ||
+                          String(form.formName || '').toLowerCase().includes(q) ||
+                          String(form.formId || '').toLowerCase().includes(q) ||
+                          String(form.adName || '').toLowerCase().includes(q)
+                        if (!matchesDirect) return
+
+                        const key = rawCampaign
+                        if (!groupMap.has(key)) {
+                          groupMap.set(key, {
+                            key,
+                            label: rawCampaign,
+                            isUnlinked: false,
+                            campaignStatus: lc.campaignStatus || form.campaignStatus || '',
+                            forms: [],
+                          })
+                        }
+                        const grp = groupMap.get(key)
+                        if (!grp.forms.some(existing => String(existing.formId) === String(form.formId))) {
+                          grp.forms.push(form)
+                        }
+                        if (String(lc.campaignStatus || '').toUpperCase() === 'ACTIVE') {
+                          grp.campaignStatus = 'ACTIVE'
+                        } else if (!grp.campaignStatus && lc.campaignStatus) {
+                          grp.campaignStatus = lc.campaignStatus
+                        }
+                      })
                     })
 
-                    const campaignGroups = Array.from(groupMap.values()).sort((a, b) => {
+                    const allCampaignGroups = Array.from(groupMap.values()).sort((a, b) => {
                       if (a.isUnlinked !== b.isUnlinked) return a.isUnlinked ? 1 : -1
+                      const aIsActiveCamp = String(a.campaignStatus || '').toUpperCase() === 'ACTIVE'
+                      const bIsActiveCamp = String(b.campaignStatus || '').toUpperCase() === 'ACTIVE'
+                      if (aIsActiveCamp !== bIsActiveCamp) return aIsActiveCamp ? -1 : 1
                       const aActive = a.forms.filter(f => f.active).length
                       const bActive = b.forms.filter(f => f.active).length
                       if (aActive !== bActive) return bActive - aActive
@@ -5367,6 +5464,41 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       if (aLeads !== bLeads) return bLeads - aLeads
                       return a.label.localeCompare(b.label)
                     })
+
+                    const campaignGroups = showOtherMetaCampaigns
+                      ? allCampaignGroups
+                      : allCampaignGroups.filter(
+                          g => !g.isUnlinked && String(g.campaignStatus || '').toUpperCase() === 'ACTIVE'
+                        )
+
+                    if (campaignGroups.length === 0) {
+                      return (
+                        <div
+                          style={{
+                            textAlign: 'center',
+                            padding: '28px 16px',
+                            border: '1px dashed #cbd5e1',
+                            borderRadius: 8,
+                            background: '#f8fafc',
+                          }}
+                        >
+                          <div style={{ fontSize: 13, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                            No ACTIVE campaigns found{q ? ` matching "${metaFormSearch}"` : ''}
+                          </div>
+                          <div style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>
+                            Showing Active Campaigns only by default. Click below to view paused or other campaigns, or re-fetch with your Ad Account ID.
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowOtherMetaCampaigns(true)}
+                            className="btn-pulse-secondary"
+                            style={{ fontSize: 12, padding: '6px 14px' }}
+                          >
+                            Show Other / Paused Campaigns ({allCampaignGroups.length})
+                          </button>
+                        </div>
+                      )
+                    }
 
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
