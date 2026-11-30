@@ -214,7 +214,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   const [metaTokenInput, setMetaTokenInput] = useState('')
   const [metaFormsGroupByCampaign, setMetaFormsGroupByCampaign] = useState(true)
   const [metaFormSearch, setMetaFormSearch] = useState('')
-  const [collapsedMetaCampaigns, setCollapsedMetaCampaigns] = useState({})
+  const [expandedMetaCampaigns, setExpandedMetaCampaigns] = useState({})
   const [metaCampaignNotice, setMetaCampaignNotice] = useState('')
   const [metaAutoSync, setMetaAutoSync] = useState(false)
   const [metaAlerts, setMetaAlerts] = useState({
@@ -1009,7 +1009,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   }
 
   const toggleMetaCampaignCollapse = groupKey => {
-    setCollapsedMetaCampaigns(prev => ({
+    setExpandedMetaCampaigns(prev => ({
       ...prev,
       [groupKey]: !prev[groupKey],
     }))
@@ -4940,7 +4940,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                     const allGroupKeys = Array.from(
                       new Set(metaForms.map(f => (f.campaignName || '').trim() || '__UNLINKED__'))
                     )
-                    const anyExpanded = allGroupKeys.some(k => !collapsedMetaCampaigns[k])
+                    const anyExpanded = allGroupKeys.some(k => !!expandedMetaCampaigns[k])
 
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
@@ -5085,9 +5085,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                                   onClick={() => {
                                     const next = {}
                                     allGroupKeys.forEach(k => {
-                                      next[k] = anyExpanded
+                                      next[k] = !anyExpanded
                                     })
-                                    setCollapsedMetaCampaigns(next)
+                                    setExpandedMetaCampaigns(next)
                                   }}
                                   style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', fontWeight: 600, fontSize: 12 }}
                                 >
@@ -5371,7 +5371,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         {campaignGroups.map(group => {
-                          const isCollapsed = !!collapsedMetaCampaigns[group.key]
+                          const isCollapsed = !expandedMetaCampaigns[group.key]
                           const activeInGroup = group.forms.filter(f => f.active).length
                           const totalLeadsInGroup = group.forms.reduce(
                             (sum, f) => sum + (Number(f.leadsCount) || 0),
