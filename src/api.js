@@ -717,6 +717,16 @@ export const api = {
     const qs = query.toString()
     return await request(`/stats/overtime-report${qs ? `?${qs}` : ''}`, { method: 'GET' })
   },
+
+  // Sales Advisor Admission Revenue Report (Converted + Onboarded)
+  getAdmissionRevenueReport: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/stats/admission-revenue${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
 }
 
 export default api

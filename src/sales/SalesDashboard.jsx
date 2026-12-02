@@ -57,6 +57,7 @@ import PublicLinksView from '../components/PublicLinksView'
 import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
+import AdmissionRevenueReportView from '../components/AdmissionRevenueReportView'
 import { getSalesDisplayStatus } from '../constants/leadLifecycle'
 
 export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
@@ -700,6 +701,13 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                   showNotify={showNotify}
                 />
               </div>
+            ) : salesReportSlug === 'admission-revenue' ? (
+              <AdmissionRevenueReportView
+                isAdmin={false}
+                isManager={Boolean(user?.isGroupManager || user?.role === 'manager')}
+                onBack={() => navigate('/reports')}
+                showNotify={showNotify}
+              />
             ) : salesReportSlug === 'discounts' && (user?.isGroupManager || user?.role === 'manager') ? (
               <DiscountReportView
                 isManagerScoped={true}
@@ -801,6 +809,14 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                           desc: 'Group-wise Leads Allocated, Unique Aggregate Business Count, Course Fees (Turnover), Actual Paid Revenue, and Qualified / Converted / Onboarded splits.',
                           color: '#059669',
                           bg: '#ecfdf5',
+                          Icon: IndianRupee,
+                        },
+                        {
+                          slug: 'admission-revenue',
+                          title: 'Sales Advisor Admission Revenue Report',
+                          desc: 'Per-advisor Admission Revenue (Converted + Onboarded) with fees, collected revenue, pending balance, monthly trend, and student drill-down.',
+                          color: '#047857',
+                          bg: '#f0fdf4',
                           Icon: IndianRupee,
                         },
                         {
@@ -933,6 +949,14 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                           desc: 'Track your Leads Allocated, Unique Aggregate Business Count, Course Fees (Turnover), Actual Paid Revenue, and Qualified / Converted / Onboarded splits.',
                           color: '#059669',
                           bg: '#ecfdf5',
+                          Icon: IndianRupee,
+                        },
+                        {
+                          slug: 'admission-revenue',
+                          title: 'My Admission Revenue Report',
+                          desc: 'Track your Admission Revenue (Converted + Onboarded) with course fees, collected payments, pending balances, and monthly trend.',
+                          color: '#047857',
+                          bg: '#f0fdf4',
                           Icon: IndianRupee,
                         },
                         {

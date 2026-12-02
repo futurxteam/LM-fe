@@ -88,6 +88,7 @@ import PublicLinksView from '../components/PublicLinksView'
 import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
+import AdmissionRevenueReportView from '../components/AdmissionRevenueReportView'
 import { getStatusBadgeStyle, getHeatBadgeStyle, LEAD_STATUSES, formatINR } from '../constants/leadLifecycle'
 
 export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
@@ -2077,6 +2078,20 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       Turnover: <strong>{formatINR(stats?.businessTurnover || 0)}</strong> • Collected: <strong style={{ color: '#059669' }}>{formatINR(stats?.salesRevenue || 0)}</strong>
                     </div>
                   </div>
+
+                  <div
+                    className="stage-stat-card"
+                    style={{ borderLeft: '4px solid #16a34a', cursor: 'pointer', background: '#f0fdf4' }}
+                    onClick={() => navigate('/reports/admission-revenue')}
+                  >
+                    <div className="stage-stat-title" style={{ color: '#047857' }}>Admission Revenue (Conv + Onb)</div>
+                    <div className="stage-stat-value" style={{ color: '#059669', fontSize: 22 }}>
+                      {formatINR(stats?.admissionRevenue || 0)}
+                    </div>
+                    <div className="stage-stat-sub">
+                      <strong>{stats?.admissionCount || 0}</strong> admissions • Fees: <strong>{formatINR(stats?.admissionTurnover || 0)}</strong>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Rep Leaderboard Snapshot on Dashboard */}
@@ -2100,32 +2115,44 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                           <th>Active (Total)</th>
                           <th>Contacted</th>
                           <th>Contact Rate %</th>
+                          <th style={{ color: '#047857' }}>Admission Revenue (Conv + Onb)</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {salesReps.map(rep => (
-                          <tr key={rep.id}>
-                            <td>
-                              <div style={{ display: 'flex', alignItems: 'center' }}>
-                                <span className="rep-avatar">{rep.avatar}</span>
-                                <div style={{ fontWeight: 600 }}>{rep.name}</div>
-                              </div>
-                            </td>
-                            <td style={{ fontSize: 12, color: '#475569' }}>{rep.specialty}</td>
-                            <td>
-                              <span style={{ fontWeight: 800, color: '#047857', fontSize: 14 }}>
-                                {rep.activeCount ?? 0}
-                              </span>
-                              <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, marginLeft: 5 }}>
-                                ({rep.totalAssigned || 0})
-                              </span>
-                            </td>
-                            <td style={{ color: '#166534', fontWeight: 600 }}>{rep.contactedCount || 0}</td>
-                            <td>
-                              <span style={{ fontWeight: 700, color: '#10b981' }}>{rep.contactRate || 0}%</span>
-                            </td>
-                          </tr>
-                        ))}
+                        {salesReps.map(rep => {
+                          const repStat = (stats?.repsReport || []).find(r => String(r.id) === String(rep.id))
+                          return (
+                            <tr key={rep.id}>
+                              <td>
+                                <div style={{ display: 'flex', alignItems: 'center' }}>
+                                  <span className="rep-avatar">{rep.avatar}</span>
+                                  <div style={{ fontWeight: 600 }}>{rep.name}</div>
+                                </div>
+                              </td>
+                              <td style={{ fontSize: 12, color: '#475569' }}>{rep.specialty}</td>
+                              <td>
+                                <span style={{ fontWeight: 800, color: '#047857', fontSize: 14 }}>
+                                  {rep.activeCount ?? 0}
+                                </span>
+                                <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, marginLeft: 5 }}>
+                                  ({rep.totalAssigned || 0})
+                                </span>
+                              </td>
+                              <td style={{ color: '#166534', fontWeight: 600 }}>{rep.contactedCount || 0}</td>
+                              <td>
+                                <span style={{ fontWeight: 700, color: '#10b981' }}>{rep.contactRate || 0}%</span>
+                              </td>
+                              <td style={{ fontSize: 12 }}>
+                                <div style={{ fontWeight: 800, color: '#059669' }}>
+                                  {formatINR(repStat?.admissionRevenue || 0)}
+                                </div>
+                                <div style={{ fontSize: 11, color: '#64748b' }}>
+                                  {repStat?.admissionCount || 0} adm. • Fees: {formatINR(repStat?.admissionTurnover || 0)}
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -3262,6 +3289,15 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       Icon: PieChart,
                     },
                     {
+                      slug: 'admission-revenue',
+                      title: 'Sales Advisor Admission Revenue Report',
+                      desc: 'Dedicated per-advisor Admission Revenue report (Converted + Onboarded) with course fees, collected payments, pending balances, monthly trend, and student drill-down.',
+                      color: '#059669',
+                      bg: '#ecfdf5',
+                      badge: 'Admission Revenue',
+                      Icon: IndianRupee,
+                    },
+                    {
                       slug: 'counselors',
                       title: 'Counselor Performance Matrix',
                       desc: 'Complete advisor-by-advisor performance table including disabled/archived counselors, steps logged, and revenue collection.',
@@ -3429,6 +3465,13 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
             ) : reportSlug === 'discounts' ? (
               <DiscountReportView
                 isManagerScoped={false}
+                onBack={() => navigate('/reports')}
+                showNotify={showNotify}
+              />
+            ) : reportSlug === 'admission-revenue' ? (
+              <AdmissionRevenueReportView
+                isAdmin={true}
+                isManager={false}
                 onBack={() => navigate('/reports')}
                 showNotify={showNotify}
               />

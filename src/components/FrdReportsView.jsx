@@ -260,6 +260,13 @@ export default function FrdReportsView({
             {kpi.qualifiedCount || 0} / {kpi.convertedCount || 0} / {kpi.onboardedCount || 0}
           </div>
         </div>
+        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #059669', background: '#f0fdf4' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#047857' }}>ADMISSION REVENUE (CONV + ONB)</div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#059669', marginTop: 6 }}>{formatINR(kpi.admissionRevenue || 0)}</div>
+          <div style={{ fontSize: 10, color: '#475569' }}>
+            {kpi.admissionCount || 0} adm. • Fees: {formatINR(kpi.admissionTurnover || 0)}
+          </div>
+        </div>
         <div className="template-card" style={{ padding: 14, borderTop: '3px solid #4f46e5' }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: '#4338ca' }}>BUSINESS TURNOVER (FEES)</div>
           <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 6 }}>{formatINR(kpi.aggregateTurnover || 0)}</div>
@@ -306,6 +313,7 @@ export default function FrdReportsView({
                     'Qualified Count', 'Qualified Turnover', 'Qualified Revenue',
                     'Converted Count', 'Converted Turnover', 'Converted Revenue',
                     'Onboarded Count', 'Onboarded Turnover', 'Onboarded Revenue',
+                    'Admission Count (Conv + Onb)', 'Admission Turnover (Fees)', 'Admission Revenue (Paid)',
                   ],
                   businessRows.map(r => [
                     r.userName, r.leadsAllocated,
@@ -313,6 +321,7 @@ export default function FrdReportsView({
                     r.qualifiedCount, r.qualifiedTurnover, r.qualifiedSalesRevenue,
                     r.convertedCount, r.convertedTurnover, r.convertedSalesRevenue,
                     r.onboardedCount, r.onboardedTurnover, r.onboardedSalesRevenue,
+                    r.admissionCount || 0, r.admissionTurnover || 0, r.admissionSalesRevenue || 0,
                   ])
                 )
               }
@@ -331,11 +340,12 @@ export default function FrdReportsView({
                     <th>Qualified Business</th>
                     <th>Converted Business</th>
                     <th>Onboarded Business</th>
+                    <th style={{ color: '#047857' }}>Admission Revenue (Conv + Onb)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {businessRows.length === 0 ? (
-                    <tr><td colSpan={6} style={{ textAlign: 'center', padding: 28, color: '#64748b' }}>No records match the selected period/filters.</td></tr>
+                    <tr><td colSpan={7} style={{ textAlign: 'center', padding: 28, color: '#64748b' }}>No records match the selected period/filters.</td></tr>
                   ) : (
                     businessRows.map(r => (
                       <tr key={r.userId}>
@@ -368,6 +378,11 @@ export default function FrdReportsView({
                           <div><strong>{r.onboardedCount}</strong> lead(s)</div>
                           <div>Fees: {formatINR(r.onboardedTurnover)}</div>
                           <div style={{ color: '#059669' }}>Paid: {formatINR(r.onboardedSalesRevenue)}</div>
+                        </td>
+                        <td style={{ fontSize: 12, background: '#f0fdf4' }}>
+                          <div style={{ fontWeight: 800, color: '#059669' }}>{formatINR(r.admissionSalesRevenue || 0)}</div>
+                          <div><strong>{r.admissionCount || 0}</strong> lead(s)</div>
+                          <div style={{ color: '#475569' }}>Fees: {formatINR(r.admissionTurnover || 0)}</div>
                         </td>
                       </tr>
                     ))

@@ -1401,6 +1401,15 @@ export default function AdminAdvancedReports({
               </div>
               <div style={{ fontSize: 11, color: '#64748b' }}>Course Fees minus Paid Amount</div>
             </div>
+            <div className="template-card" style={{ padding: 16, borderTop: '3px solid #059669', background: '#f0fdf4' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#047857' }}>ADMISSION REVENUE (CONV + ONB)</div>
+              <div style={{ fontSize: 26, fontWeight: 800, color: '#059669', marginTop: 6 }}>
+                {formatINR(report.financialReport?.admissionRevenue || 0)}
+              </div>
+              <div style={{ fontSize: 11, color: '#475569' }}>
+                {report.financialReport?.admissionCount || 0} admissions • Fees: <strong>{formatINR(report.financialReport?.admissionTurnover || 0)}</strong>
+              </div>
+            </div>
           </div>
 
           {/* By Milestone */}
@@ -1483,11 +1492,13 @@ export default function AdminAdvancedReports({
               onClick={() =>
                 downloadCsv(
                   `counselor-matrix-${new Date().toISOString().slice(0, 10)}.csv`,
-                  ['Counselor', 'Assigned', 'HOT', 'WARM', 'COLD', 'Non-Connect', 'Non-Prospect', 'Lost', 'Qualified', 'Converted', 'Onboarded', 'Steps Logged', 'Course Fees', 'Paid Collected', 'Conversion %'],
+                  ['Counselor', 'Assigned', 'HOT', 'WARM', 'COLD', 'Non-Connect', 'Non-Prospect', 'Lost', 'Qualified', 'Converted', 'Onboarded', 'Steps Logged', 'Course Fees', 'Paid Collected', 'Admission Count (Conv + Onb)', 'Admission Fees', 'Admission Revenue (Paid)', 'Conversion %'],
                   (report.counselorMatrix || []).map(c => [
                     c.name, c.totalAssigned, c.hot, c.warm, c.cold, c.nonConnect, c.nonProspect,
                     c.lost, c.qualified, c.converted, c.onboarded, c.totalSteps,
-                    c.businessValue, c.paidCollection, `${c.conversionRate}%`,
+                    c.businessValue, c.paidCollection,
+                    c.admissionCount || 0, c.admissionTurnover || 0, c.admissionRevenue || 0,
+                    `${c.conversionRate}%`,
                   ])
                 )
               }
@@ -1509,6 +1520,7 @@ export default function AdminAdvancedReports({
                     <th>Non-Prospect</th>
                     <th>Lost</th>
                     <th>Qual / Conv / Onb</th>
+                    <th style={{ color: '#047857' }}>Admission Revenue (Conv + Onb)</th>
                     <th>Steps</th>
                     <th>Course Fees / Paid</th>
                   </tr>
@@ -1536,6 +1548,12 @@ export default function AdminAdvancedReports({
                       <td>{c.lost}</td>
                       <td style={{ fontSize: 12, fontWeight: 700, color: '#047857' }}>
                         {c.qualified} / {c.converted} / {c.onboarded}
+                      </td>
+                      <td style={{ fontSize: 12, background: '#f0fdf4' }}>
+                        <div style={{ fontWeight: 800, color: '#059669' }}>{formatINR(c.admissionRevenue || 0)}</div>
+                        <div style={{ fontSize: 11, color: '#475569' }}>
+                          {c.admissionCount || 0} adm. • Fees: {formatINR(c.admissionTurnover || 0)}
+                        </div>
                       </td>
                       <td>{c.totalSteps}</td>
                       <td style={{ fontSize: 12 }}>
