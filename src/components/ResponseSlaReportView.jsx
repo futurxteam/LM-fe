@@ -42,6 +42,7 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState(null)
   const [activeTab, setActiveTab] = useState('reps') // 'reps' | 'leads'
+  const [drilldownRep, setDrilldownRep] = useState(null) // Selected rep object when clicking a sales rep row
 
   // Filters
   const [period, setPeriod] = useState('current_month') // 'today' | 'week' | 'current_month' | 'till_date' | 'custom'
@@ -52,8 +53,9 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
   const [repId, setRepId] = useState('All')
   const [groupId, setGroupId] = useState('All')
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(15)
 
-  const loadData = async (targetPage = page) => {
+  const loadData = async (targetPage = page, targetLimit = limit) => {
     setLoading(true)
     try {
       const res = await api.getResponseSlaReport({
@@ -65,7 +67,7 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
         repId,
         groupId,
         page: targetPage,
-        limit: 30,
+        limit: targetLimit,
       })
       setData(res)
     } catch (err) {
@@ -77,8 +79,8 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
 
   useEffect(() => {
     setPage(1)
-    loadData(1)
-  }, [period, fromDate, toDate, priorityBucket, contactStatus, repId, groupId])
+    loadData(1, limit)
+  }, [period, fromDate, toDate, priorityBucket, contactStatus, repId, groupId, limit])
 
   const kpi = data?.kpiTotals || {}
   const bySalesRep = data?.bySalesRep || []
@@ -271,8 +273,8 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
           <div style={{ fontSize: 11, fontWeight: 800, color: '#15803d', display: 'flex', alignItems: 'center', gap: 5 }}>
             <Sun size={13} /> PRIORITY 1 (9 AM – 5 PM)
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#14532d', marginTop: 4 }}>
-            {formatDuration(kpi.P1_9_TO_5?.avgResponseMins)}
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#14532d', marginTop: 4 }}>
+            Avg: {formatDuration(kpi.P1_9_TO_5?.avgResponseMins)}
           </div>
           <div style={{ fontSize: 11, color: '#166534', marginTop: 3 }}>
             {kpi.P1_9_TO_5?.total || 0} leads • {kpi.P1_9_TO_5?.contactRate || 0}% contacted ({kpi.P1_9_TO_5?.pending || 0} pending)
@@ -283,8 +285,8 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
           <div style={{ fontSize: 11, fontWeight: 800, color: '#0369a1', display: 'flex', alignItems: 'center', gap: 5 }}>
             <Clock size={13} /> PRIORITY 2 (5 PM – 8 PM)
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#0c4a6e', marginTop: 4 }}>
-            {formatDuration(kpi.P2_5_TO_8?.avgResponseMins)}
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#0c4a6e', marginTop: 4 }}>
+            Avg: {formatDuration(kpi.P2_5_TO_8?.avgResponseMins)}
           </div>
           <div style={{ fontSize: 11, color: '#0369a1', marginTop: 3 }}>
             {kpi.P2_5_TO_8?.total || 0} leads • {kpi.P2_5_TO_8?.contactRate || 0}% contacted ({kpi.P2_5_TO_8?.pending || 0} pending)
@@ -295,8 +297,8 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
           <div style={{ fontSize: 11, fontWeight: 800, color: '#92400e', display: 'flex', alignItems: 'center', gap: 5 }}>
             <Calendar size={13} /> SUNDAY • HOLIDAY (RELAXED)
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#78350f', marginTop: 4 }}>
-            {formatDuration(kpi.SUNDAY_HOLIDAY?.avgResponseMins)}
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#78350f', marginTop: 4 }}>
+            Avg: {formatDuration(kpi.SUNDAY_HOLIDAY?.avgResponseMins)}
           </div>
           <div style={{ fontSize: 11, color: '#92400e', marginTop: 3 }}>
             {kpi.SUNDAY_HOLIDAY?.total || 0} leads • Relaxed SLA (Holiday)
@@ -307,8 +309,8 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
           <div style={{ fontSize: 11, fontWeight: 800, color: '#475569', display: 'flex', alignItems: 'center', gap: 5 }}>
             <Moon size={13} /> OTHER HOURS (8 PM – 9 AM)
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#1e293b', marginTop: 4 }}>
-            {formatDuration(kpi.OTHER_HOURS?.avgResponseMins)}
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#1e293b', marginTop: 4 }}>
+            Avg: {formatDuration(kpi.OTHER_HOURS?.avgResponseMins)}
           </div>
           <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
             {kpi.OTHER_HOURS?.total || 0} leads • {kpi.OTHER_HOURS?.contactRate || 0}% contacted
@@ -319,11 +321,11 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
           <div style={{ fontSize: 11, fontWeight: 800, color: '#6b21a8', display: 'flex', alignItems: 'center', gap: 5 }}>
             <PauseCircle size={13} /> PAUSED DATES
           </div>
-          <div style={{ fontSize: 22, fontWeight: 800, color: '#581c87', marginTop: 4 }}>
-            {kpi.PAUSED?.total || 0}
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#581c87', marginTop: 4 }}>
+            {kpi.PAUSED?.total || 0} leads
           </div>
           <div style={{ fontSize: 11, color: '#7e22ce', marginTop: 3 }}>
-            Excluded from P1/P2 SLA
+            Excluded from P1/P2 Avg SLA
           </div>
         </div>
       </div>
@@ -349,48 +351,132 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
       </div>
 
       {/* View Switcher Tabs */}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button
-          type="button"
-          onClick={() => setActiveTab('reps')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: 8,
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-            border: activeTab === 'reps' ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
-            background: activeTab === 'reps' ? '#eff6ff' : '#fff',
-            color: activeTab === 'reps' ? '#0369a1' : '#475569',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <Users size={14} />
-          <span>By Sales Rep ({bySalesRep.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('leads')}
-          style={{
-            padding: '7px 14px',
-            borderRadius: 8,
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-            border: activeTab === 'leads' ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
-            background: activeTab === 'leads' ? '#eff6ff' : '#fff',
-            color: activeTab === 'leads' ? '#0369a1' : '#475569',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          <Clock size={14} />
-          <span>Lead-Level Response Log ({pagination.total})</span>
-        </button>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setDrilldownRep(null)
+              setRepId('All')
+              setContactStatus('All')
+              setActiveTab('reps')
+            }}
+            style={{
+              padding: '7px 14px',
+              borderRadius: 8,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              border: activeTab === 'reps' ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+              background: activeTab === 'reps' ? '#eff6ff' : '#fff',
+              color: activeTab === 'reps' ? '#0369a1' : '#475569',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <Users size={14} />
+            <span>By Sales Rep ({bySalesRep.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('leads')}
+            style={{
+              padding: '7px 14px',
+              borderRadius: 8,
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              border: activeTab === 'leads' ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+              background: activeTab === 'leads' ? '#eff6ff' : '#fff',
+              color: activeTab === 'leads' ? '#0369a1' : '#475569',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <Clock size={14} />
+            <span>
+              {drilldownRep ? `${drilldownRep.repName}'s Leads (${pagination.total})` : `Lead-Level Response Log (${pagination.total})`}
+            </span>
+          </button>
+        </div>
+
+        {activeTab === 'reps' && (
+          <div style={{ fontSize: 11, color: '#64748b', fontStyle: 'italic' }}>
+            Click any Sales Rep row to view their assigned &amp; contacted leads breakdown
+          </div>
+        )}
       </div>
+
+      {/* Selected Sales Rep Drilldown Banner */}
+      {drilldownRep && activeTab === 'leads' && (
+        <div
+          style={{
+            background: '#eff6ff',
+            border: '1px solid #bfdbfe',
+            borderRadius: 10,
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#1e3a8a' }}>
+              {drilldownRep.repName} — Assigned &amp; Contacted Leads
+            </div>
+            <div style={{ fontSize: 12, color: '#1d4ed8', marginTop: 2 }}>
+              Total Assigned: <strong>{drilldownRep.overall?.total || 0}</strong> • Contacted:{' '}
+              <strong>{drilldownRep.overall?.contacted || 0}</strong> ({drilldownRep.overall?.contactRate || 0}%) • Pending:{' '}
+              <strong>{drilldownRep.overall?.pending || 0}</strong> • Avg First Contact:{' '}
+              <strong>{formatDuration(drilldownRep.overall?.avgResponseMins)}</strong>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {[
+              { id: 'All', label: `All (${drilldownRep.overall?.total || 0})` },
+              { id: 'contacted', label: `Contacted (${drilldownRep.overall?.contacted || 0})` },
+              { id: 'pending', label: `Pending (${drilldownRep.overall?.pending || 0})` },
+            ].map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setContactStatus(tab.id)}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 6,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: contactStatus === tab.id ? '1.5px solid #1d4ed8' : '1px solid #cbd5e1',
+                  background: contactStatus === tab.id ? '#1d4ed8' : '#fff',
+                  color: contactStatus === tab.id ? '#fff' : '#334155',
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setDrilldownRep(null)
+                setRepId('All')
+                setContactStatus('All')
+                setActiveTab('reps')
+              }}
+              className="btn-pulse-secondary"
+              style={{ fontSize: 11, padding: '5px 10px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            >
+              <ArrowLeft size={13} />
+              <span>All Reps</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, overflowX: 'auto' }}>
@@ -403,45 +489,89 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
             <thead>
               <tr>
                 <th>Sales Rep / Group</th>
-                <th>P1 (9 AM–5 PM)</th>
-                <th>P2 (5 PM–8 PM)</th>
-                <th>Sunday (Holiday • Relaxed)</th>
-                <th>Other Hours</th>
+                <th>P1 (9 AM–5 PM) Avg</th>
+                <th>P2 (5 PM–8 PM) Avg</th>
+                <th>Sunday Holiday Avg</th>
+                <th>Other Hours Avg</th>
                 <th>Paused</th>
                 <th>Contacted %</th>
                 <th>Pending</th>
+                <th style={{ textAlign: 'right' }}>Details</th>
               </tr>
             </thead>
             <tbody>
               {bySalesRep.length === 0 ? (
-                <tr><td colSpan={8} style={{ textAlign: 'center', padding: 24, color: '#94a3b8' }}>No sales rep data found.</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: 24, color: '#94a3b8' }}>No sales rep data found.</td></tr>
               ) : (
                 bySalesRep.map(r => (
-                  <tr key={r.repId}>
+                  <tr
+                    key={r.repId}
+                    onClick={() => {
+                      setDrilldownRep(r)
+                      setRepId(r.repId)
+                      setContactStatus('All')
+                      setActiveTab('leads')
+                    }}
+                    style={{ cursor: 'pointer' }}
+                    title={`Click to view ${r.repName}'s assigned and contacted leads`}
+                  >
                     <td>
-                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{r.repName}</div>
+                      <div style={{ fontWeight: 700, color: '#1d4ed8', textDecoration: 'underline' }}>{r.repName}</div>
                       <div style={{ fontSize: 10, color: '#64748b' }}>{r.groupName}</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 800, color: '#15803d' }}>{formatDuration(r.P1_9_TO_5?.avgResponseMins)}</div>
+                      <div style={{ fontWeight: 800, color: '#15803d' }}>
+                        {r.P1_9_TO_5?.avgResponseMins !== null && r.P1_9_TO_5?.avgResponseMins !== undefined
+                          ? `Avg ${formatDuration(r.P1_9_TO_5.avgResponseMins)}`
+                          : '—'}
+                      </div>
                       <div style={{ fontSize: 10, color: '#64748b' }}>{r.P1_9_TO_5?.total || 0} leads ({r.P1_9_TO_5?.contactRate || 0}%)</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 800, color: '#0369a1' }}>{formatDuration(r.P2_5_TO_8?.avgResponseMins)}</div>
+                      <div style={{ fontWeight: 800, color: '#0369a1' }}>
+                        {r.P2_5_TO_8?.avgResponseMins !== null && r.P2_5_TO_8?.avgResponseMins !== undefined
+                          ? `Avg ${formatDuration(r.P2_5_TO_8.avgResponseMins)}`
+                          : '—'}
+                      </div>
                       <div style={{ fontSize: 10, color: '#64748b' }}>{r.P2_5_TO_8?.total || 0} leads ({r.P2_5_TO_8?.contactRate || 0}%)</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 700, color: '#92400e' }}>{formatDuration(r.SUNDAY_HOLIDAY?.avgResponseMins)}</div>
+                      <div style={{ fontWeight: 700, color: '#92400e' }}>
+                        {r.SUNDAY_HOLIDAY?.avgResponseMins !== null && r.SUNDAY_HOLIDAY?.avgResponseMins !== undefined
+                          ? `Avg ${formatDuration(r.SUNDAY_HOLIDAY.avgResponseMins)}`
+                          : '—'}
+                      </div>
                       <div style={{ fontSize: 10, color: '#b45309' }}>{r.SUNDAY_HOLIDAY?.total || 0} leads (Relaxed)</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, color: '#475569' }}>{formatDuration(r.OTHER_HOURS?.avgResponseMins)}</div>
+                      <div style={{ fontWeight: 600, color: '#475569' }}>
+                        {r.OTHER_HOURS?.avgResponseMins !== null && r.OTHER_HOURS?.avgResponseMins !== undefined
+                          ? `Avg ${formatDuration(r.OTHER_HOURS.avgResponseMins)}`
+                          : '—'}
+                      </div>
                       <div style={{ fontSize: 10, color: '#64748b' }}>{r.OTHER_HOURS?.total || 0} leads</div>
                     </td>
                     <td>{r.PAUSED?.total || 0}</td>
-                    <td style={{ fontWeight: 700, color: '#047857' }}>{r.overall?.contactRate || 0}%</td>
+                    <td style={{ fontWeight: 700, color: '#047857' }}>
+                      {r.overall?.contactRate || 0}% ({r.overall?.contacted || 0}/{r.overall?.total || 0})
+                    </td>
                     <td style={{ fontWeight: 700, color: (r.overall?.pending || 0) > 0 ? '#dc2626' : '#64748b' }}>
                       {r.overall?.pending || 0}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: '#0284c7',
+                          background: '#f0f9ff',
+                          border: '1px solid #bae6fd',
+                          padding: '4px 9px',
+                          borderRadius: 6,
+                        }}
+                      >
+                        View Leads →
+                      </span>
                     </td>
                   </tr>
                 ))
@@ -491,10 +621,47 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
                             ? new Date(l.firstContactAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
                             : 'Not Contacted Yet'}
                         </td>
-                        <td style={{ fontWeight: 800, color: l.isContacted ? '#0f172a' : '#dc2626' }}>
-                          {l.isContacted ? formatDuration(l.responseMinutes) : `Waiting ${formatDuration(l.pendingMinutes)}`}
+                        <td>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 800,
+                              padding: '3px 8px',
+                              borderRadius: 6,
+                              background: !l.isContacted
+                                ? '#fee2e2'
+                                : (l.responseMinutes || 0) <= 15
+                                ? '#dcfce7'
+                                : (l.responseMinutes || 0) <= 60
+                                ? '#fef3c7'
+                                : '#f1f5f9',
+                              color: !l.isContacted
+                                ? '#b91c1c'
+                                : (l.responseMinutes || 0) <= 15
+                                ? '#15803d'
+                                : (l.responseMinutes || 0) <= 60
+                                ? '#92400e'
+                                : '#334155',
+                            }}
+                          >
+                            {l.isContacted ? formatDuration(l.responseMinutes) : `Waiting ${formatDuration(l.pendingMinutes)}`}
+                          </span>
                         </td>
-                        <td style={{ fontSize: 11 }}>{l.leadStatus}</td>
+                        <td>
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: 10,
+                              background: l.isContacted ? '#ecfdf5' : '#fef2f2',
+                              color: l.isContacted ? '#047857' : '#b91c1c',
+                              border: `1px solid ${l.isContacted ? '#a7f3d0' : '#fecaca'}`,
+                            }}
+                          >
+                            {l.leadStatus}
+                          </span>
+                        </td>
                       </tr>
                     )
                   })
@@ -502,32 +669,89 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
               </tbody>
             </table>
 
-            {pagination.totalPages > 1 && (
-              <div style={{ padding: '10px 16px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: '#64748b' }}>
-                <span>Showing {leads.length} of {pagination.total} leads</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <button
-                    type="button"
-                    disabled={pagination.page <= 1}
-                    onClick={() => { const p = pagination.page - 1; setPage(p); loadData(p) }}
-                    className="btn-pulse-secondary"
-                    style={{ padding: '4px 10px', opacity: pagination.page <= 1 ? 0.5 : 1 }}
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <span>Page {pagination.page} / {pagination.totalPages}</span>
-                  <button
-                    type="button"
-                    disabled={pagination.page >= pagination.totalPages}
-                    onClick={() => { const p = pagination.page + 1; setPage(p); loadData(p) }}
-                    className="btn-pulse-secondary"
-                    style={{ padding: '4px 10px', opacity: pagination.page >= pagination.totalPages ? 0.5 : 1 }}
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
+            {/* Always-Visible Clean Pagination Bar */}
+            <div
+              style={{
+                padding: '12px 16px',
+                borderTop: '1px solid #e2e8f0',
+                background: '#f8fafc',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                fontSize: 12,
+                color: '#475569',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span>
+                  Showing{' '}
+                  <strong>
+                    {pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1}–
+                    {Math.min(pagination.page * pagination.limit, pagination.total)}
+                  </strong>{' '}
+                  of <strong>{pagination.total}</strong> leads
+                </span>
+                <select
+                  value={limit}
+                  onChange={e => setLimit(Number(e.target.value))}
+                  style={{
+                    padding: '4px 8px',
+                    fontSize: 11,
+                    borderRadius: 6,
+                    border: '1px solid #cbd5e1',
+                    background: '#fff',
+                    color: '#334155',
+                  }}
+                >
+                  <option value={15}>15 / page</option>
+                  <option value={30}>30 / page</option>
+                  <option value={50}>50 / page</option>
+                </select>
               </div>
-            )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  disabled={pagination.page <= 1}
+                  onClick={() => { const p = pagination.page - 1; setPage(p); loadData(p, limit) }}
+                  className="btn-pulse-secondary"
+                  style={{
+                    padding: '5px 10px',
+                    fontSize: 12,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    opacity: pagination.page <= 1 ? 0.45 : 1,
+                    cursor: pagination.page <= 1 ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  <ChevronLeft size={14} />
+                  <span>Prev</span>
+                </button>
+                <span style={{ padding: '0 8px', fontWeight: 700, color: '#0f172a' }}>
+                  Page {pagination.page} of {pagination.totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() => { const p = pagination.page + 1; setPage(p); loadData(p, limit) }}
+                  className="btn-pulse-secondary"
+                  style={{
+                    padding: '5px 10px',
+                    fontSize: 12,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    opacity: pagination.page >= pagination.totalPages ? 0.45 : 1,
+                    cursor: pagination.page >= pagination.totalPages ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  <span>Next</span>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
           </>
         )}
       </div>
