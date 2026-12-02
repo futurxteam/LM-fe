@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   LayoutDashboard,
   Mail,
@@ -39,10 +39,11 @@ import {
   Activity,
   RotateCcw,
   PieChart,
+  Link2,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { formatArrivalTime } from '../utils/alertUtils'
+import { formatArrivalTime, playChime } from '../utils/alertUtils'
 import StudentProfileModal from '../components/StudentProfileModal'
 import LeadStepModal from '../components/LeadStepModal'
 import ManualLeadModal from '../components/ManualLeadModal'
@@ -52,16 +53,22 @@ import ReferralDashboard from '../components/ReferralDashboard'
 import AdminAdvancedReports from '../components/AdminAdvancedReports'
 import DiscountReportView from '../components/DiscountReportView'
 import ResponseSlaReportView from '../components/ResponseSlaReportView'
+import PublicLinksView from '../components/PublicLinksView'
+import TeamShiftsPanel from '../components/TeamShiftsPanel'
+import OvertimeReportView from '../components/OvertimeReportView'
+import DemographicsReportView from '../components/DemographicsReportView'
 import { getSalesDisplayStatus } from '../constants/leadLifecycle'
 
 export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
   const location = useLocation()
   const navigate = useNavigate()
 
-  // Track active route: personal queue, follow-up schedule, manager team view, or sales reports
+  // Track active route: personal queue, follow-up schedule, manager team view, public links, or sales reports
   const isTeamView = location.pathname.includes('/team')
   const isScheduleView = location.pathname.startsWith('/schedule')
+  const isPublicLinksView = location.pathname.startsWith('/public-links')
   const isReportsView = location.pathname.startsWith('/reports')
+  const knownLeadIdsRef = useRef(null)
   const salesReportSlug = location.pathname.startsWith('/reports/')
     ? location.pathname.replace('/reports/', '').split('/')[0]
     : ''
@@ -149,8 +156,8 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
     return false
   }
 
-  const loadData = async (targetPage = page) => {
-    setLoading(true)
+  const loadData = async (targetPage = page, { silent = false } = {}) => {
+    if (!silent) setLoading(true)
     try {
       const commonParams = {
         page: targetPage,
@@ -168,17 +175,44 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
       ])
 
       const list = Array.isArray(leadsData) ? leadsData : (leadsData?.leads || [])
+      const newIds = new Set(list.map(l => String(l.id || l._id)))
+
+      if (silent && knownLeadIdsRef.current && !isTeamView) {
+        let added = 0
+        for (const l of list) {
+          const lid = String(l.id || l._id)
+          if (!knownLeadIdsRef.current.has(lid)) added++
+        }
+        if (added > 0) {
+          playChime?.()
+          showNotify('success', `${added} new lead${added === 1 ? '' : 's'} assigned to you!`)
+        }
+      }
+      knownLeadIdsRef.current = newIds
+
       setLeads(list)
       setTotalLeadsCount(Array.isArray(leadsData) ? list.length : (leadsData?.total ?? list.length))
       setTotalPages(Array.isArray(leadsData) ? 1 : (leadsData?.totalPages || 1))
       setStats(statsData)
     } catch (err) {
-      console.error('Error fetching sales data:', err)
-      showNotify('error', 'Failed to load assigned leads')
+      if (!silent) {
+        console.error('Error fetching sales data:', err)
+        showNotify('error', 'Failed to load assigned leads')
+      }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
+
+  // Live auto-sync for newly assigned leads without manual page refresh (pauses when a modal is open)
+  useEffect(() => {
+    if (isReportsView || isScheduleView || isPublicLinksView) return
+    const timer = setInterval(() => {
+      if (activeStepLead || activeStudentModal || showManualLeadModal) return
+      loadData(page, { silent: true })
+    }, 12000)
+    return () => clearInterval(timer)
+  }, [page, statusFilter, searchQuery, isTeamView, isReportsView, isScheduleView, isPublicLinksView, activeStepLead, activeStudentModal, showManualLeadModal])
 
   const showNotify = (type, message) => {
     setNotification({ type, message })
@@ -446,21 +480,33 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
             <span>My Reports</span>
           </div>
 
-          {/* Group Manager Team View */}
-          {user?.isGroupManager && (
-            <div
-              className={`nav-item ${isTeamView ? 'active' : ''}`}
-              onClick={() => {
-                setMobileMenuOpen(false)
-                navigate('/team')
-              }}
-            >
-              <span className="nav-item-icon"><Users size={16} /></span>
-              <span>My Team Leads</span>
-              <span style={{ marginLeft: 'auto', background: '#8b5cf6', color: '#fff', fontSize: 10, padding: '2px 6px', borderRadius: 10, fontWeight: 700 }}>
-                Manager
-              </span>
-            </div>
+          {/* Group Manager Team View & Public Form Links */}
+          {(user?.isGroupManager || user?.role === 'manager') && (
+            <>
+              <div
+                className={`nav-item ${isTeamView ? 'active' : ''}`}
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  navigate('/team')
+                }}
+              >
+                <span className="nav-item-icon"><Users size={16} /></span>
+                <span>My Team Leads</span>
+                <span style={{ marginLeft: 'auto', background: '#8b5cf6', color: '#fff', fontSize: 10, padding: '2px 6px', borderRadius: 10, fontWeight: 700 }}>
+                  Manager
+                </span>
+              </div>
+              <div
+                className={`nav-item ${isPublicLinksView ? 'active' : ''}`}
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  navigate('/public-links')
+                }}
+              >
+                <span className="nav-item-icon"><Link2 size={16} /></span>
+                <span>Public Form Links</span>
+              </div>
+            </>
           )}
         </nav>
 
@@ -491,11 +537,13 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                 <h1 className="page-title">
                   {isScheduleView
                     ? 'Next Contact & Follow-Up Schedule'
-                    : isReportsView
-                      ? 'My Performance Reports'
-                      : isTeamView
-                        ? 'My Team Leads'
-                        : 'Admissions Outreach Queue'}
+                    : isPublicLinksView
+                      ? 'Shareable Public Form Links'
+                      : isReportsView
+                        ? 'My Performance Reports'
+                        : isTeamView
+                          ? 'My Team Leads & Shifts'
+                          : 'Admissions Outreach Queue'}
                 </h1>
                 <p className="page-subtitle">
                   {isScheduleView
@@ -598,6 +646,11 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
               onQuickDial={lead => quickMarkStatus(lead, lead.status, 'Call Initiated')}
               showNotify={showNotify}
             />
+          ) : isPublicLinksView && (user?.isGroupManager || user?.role === 'manager') ? (
+            <PublicLinksView
+              crmMeta={crmMeta}
+              showToast={(msg, type) => showNotify(type || 'success', msg)}
+            />
           ) : isReportsView ? (
             salesReportSlug === 'referrals' ? (
               <div>
@@ -646,6 +699,34 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                 onBack={() => navigate('/reports')}
                 showNotify={showNotify}
               />
+            ) : salesReportSlug === 'overtime' && (user?.isGroupManager || user?.role === 'manager') ? (
+              <div>
+                <div style={{ marginBottom: 14 }}>
+                  <button
+                    type="button"
+                    className="btn-pulse-secondary"
+                    onClick={() => navigate('/reports')}
+                    style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                  >
+                    <ArrowLeft size={14} /> <span>All Reports</span>
+                  </button>
+                </div>
+                <OvertimeReportView showToast={(msg, type) => showNotify(type || 'success', msg)} />
+              </div>
+            ) : salesReportSlug === 'demographics' && (user?.isGroupManager || user?.role === 'manager') ? (
+              <div>
+                <div style={{ marginBottom: 14 }}>
+                  <button
+                    type="button"
+                    className="btn-pulse-secondary"
+                    onClick={() => navigate('/reports')}
+                    style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                  >
+                    <ArrowLeft size={14} /> <span>All Reports</span>
+                  </button>
+                </div>
+                <DemographicsReportView showToast={(msg, type) => showNotify(type || 'success', msg)} />
+              </div>
             ) : salesReportSlug === 'schedule' && (user?.isGroupManager || user?.role === 'manager') ? (
               <FollowupScheduleView
                 isAdmin={true}
@@ -740,6 +821,22 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                           color: '#0284c7',
                           bg: '#f0f9ff',
                           Icon: Clock,
+                        },
+                        {
+                          slug: 'overtime',
+                          title: 'Shift Hours & Overtime Report',
+                          desc: 'Track Normal Shift, Overtime, and Other Hours leads dynamically using each team member’s configured shift schedule.',
+                          color: '#4f46e5',
+                          bg: '#eef2ff',
+                          Icon: Clock,
+                        },
+                        {
+                          slug: 'demographics',
+                          title: 'Lead Demographics & Source Report',
+                          desc: 'Time-filtered & Source-filtered demographics with New Leads breakdown across Instagram, Facebook, College, Workshop & more.',
+                          color: '#0369a1',
+                          bg: '#f0f9ff',
+                          Icon: PieChart,
                         },
                         {
                           slug: 'schedule',
@@ -1014,6 +1111,12 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
               </div>
 
               {/* Next Contact Schedule (Day + Next Day + Date Selector right inside Queue) */}
+              {isTeamView && (user?.isGroupManager || user?.role === 'manager') && (
+                <div style={{ marginBottom: 18 }}>
+                  <TeamShiftsPanel compact={true} showToast={(msg, type) => showNotify(type || 'success', msg)} />
+                </div>
+              )}
+
               {!isTeamView && (
                 <div style={{ marginBottom: 20 }}>
                   <FollowupScheduleView
@@ -1108,9 +1211,42 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                                 <div style={{ minWidth: 0 }}>
                                   <div
                                     onClick={() => setActiveStudentModal(lead)}
-                                    style={{ fontWeight: 800, fontSize: 15, color: '#0f172a', cursor: 'pointer', wordBreak: 'break-word' }}
+                                    style={{ fontWeight: 800, fontSize: 15, color: '#0f172a', cursor: 'pointer', wordBreak: 'break-word', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
                                   >
-                                    {lead.fullName}
+                                    <span>{lead.fullName}</span>
+                                    {(!lead.leadStatus || lead.leadStatus === 'NEW LEAD') && (
+                                      <span
+                                        style={{
+                                          fontSize: 10,
+                                          fontWeight: 800,
+                                          padding: '2px 7px',
+                                          borderRadius: 99,
+                                          background: '#2563eb',
+                                          color: '#fff',
+                                          letterSpacing: '0.04em',
+                                        }}
+                                      >
+                                        NEW
+                                      </span>
+                                    )}
+                                    {lead.formTag && (
+                                      <span
+                                        style={{
+                                          fontSize: 10,
+                                          fontWeight: 700,
+                                          padding: '2px 7px',
+                                          borderRadius: 99,
+                                          background: '#f3e8ff',
+                                          color: '#6b21a8',
+                                          border: '1px solid #d8b4fe',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: 3,
+                                        }}
+                                      >
+                                        <Tag size={10} /> {lead.formTag}
+                                      </span>
+                                    )}
                                   </div>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 3 }}>
                                     <a
@@ -1275,11 +1411,44 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                                 <tr key={lead.id}>
                                   <td>
                                     <div
-                                      style={{ fontWeight: 700, color: '#1e293b', cursor: 'pointer' }}
+                                      style={{ fontWeight: 700, color: '#1e293b', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
                                       onClick={() => setActiveStudentModal(lead)}
                                       title="Click to view & edit student profile"
                                     >
-                                      {lead.fullName}
+                                      <span>{lead.fullName}</span>
+                                      {(!lead.leadStatus || lead.leadStatus === 'NEW LEAD') && (
+                                        <span
+                                          style={{
+                                            fontSize: 10,
+                                            fontWeight: 800,
+                                            padding: '1px 7px',
+                                            borderRadius: 99,
+                                            background: '#2563eb',
+                                            color: '#fff',
+                                            letterSpacing: '0.04em',
+                                          }}
+                                        >
+                                          NEW
+                                        </span>
+                                      )}
+                                      {lead.formTag && (
+                                        <span
+                                          style={{
+                                            fontSize: 10,
+                                            fontWeight: 700,
+                                            padding: '1px 7px',
+                                            borderRadius: 99,
+                                            background: '#f3e8ff',
+                                            color: '#6b21a8',
+                                            border: '1px solid #d8b4fe',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 3,
+                                          }}
+                                        >
+                                          <Tag size={10} /> {lead.formTag}
+                                        </span>
+                                      )}
                                     </div>
                                     <div style={{ fontSize: 12, color: '#0369a1', fontWeight: 600 }}>
                                       <a href={`tel:${lead.phone}`} style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>

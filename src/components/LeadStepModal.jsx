@@ -288,6 +288,7 @@ export default function LeadStepModal({
   const showInquiryIntentField = ['HOT', 'WARM', 'COLD'].includes(targetStatus)
   const showLostFields = targetStatus === 'LOST'
   const showBusinessFields = isBusinessStatus(targetStatus)
+  const isFollowupExempt = ['NON PROSPECT', 'LOST', 'CONVERTED BUSINESS', 'ONBOARDED BUSINESS'].includes(targetStatus)
 
   const selectedProgramObj = useMemo(
     () => programs.find(p => String(p._id || p.id) === String(businessProgramId)) || null,
@@ -387,6 +388,12 @@ export default function LeadStepModal({
     }
     if (showLostFields && !lostReason.trim()) {
       const msg = 'Lost Reason is mandatory when marking a lead as LOST.'
+      setModalAlert(msg)
+      showNotify?.('error', msg)
+      return
+    }
+    if (!isFollowupExempt && !callbackAt) {
+      const msg = 'Next Follow-Up date & time is mandatory for this stage (exempt only for Non Prospect, Lost, Converted Business, and Onboarded Business).'
       setModalAlert(msg)
       showNotify?.('error', msg)
       return
@@ -1628,13 +1635,14 @@ export default function LeadStepModal({
                     }}
                   />
                 </div>
-                {!showLostFields && targetStatus !== 'NON PROSPECT' && targetStatus !== 'ONBOARDED BUSINESS' && (
+                {!isFollowupExempt && (
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                      NEXT FOLLOW-UP / CALLBACK (OPTIONAL)
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                      NEXT FOLLOW-UP / CALLBACK * <span style={{ color: '#dc2626', fontSize: 11 }}>(Mandatory)</span>
                     </label>
                     <input
                       type="datetime-local"
+                      required
                       value={callbackAt}
                       onChange={e => setCallbackAt(e.target.value)}
                       disabled={isCycleLockedForSales}
@@ -1642,7 +1650,7 @@ export default function LeadStepModal({
                         width: '100%',
                         padding: '8px 10px',
                         borderRadius: 6,
-                        border: '1px solid #cbd5e1',
+                        border: callbackAt ? '1px solid #16a34a' : '1.5px solid #f59e0b',
                         fontSize: 13,
                       }}
                     />

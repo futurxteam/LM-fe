@@ -65,6 +65,7 @@ import {
   Tag,
   ChevronDown,
   List,
+  Link2,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
@@ -83,6 +84,10 @@ import ReferralDashboard from '../components/ReferralDashboard'
 import DiscountReportView from '../components/DiscountReportView'
 import DiscountApprovalsView from '../components/DiscountApprovalsView'
 import ResponseSlaReportView from '../components/ResponseSlaReportView'
+import PublicLinksView from '../components/PublicLinksView'
+import TeamShiftsPanel from '../components/TeamShiftsPanel'
+import OvertimeReportView from '../components/OvertimeReportView'
+import DemographicsReportView from '../components/DemographicsReportView'
 import { getStatusBadgeStyle, getHeatBadgeStyle, LEAD_STATUSES, formatINR } from '../constants/leadLifecycle'
 
 export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
@@ -95,6 +100,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
     if (path.includes('/pool')) return 'pool'
     if (path.includes('/leads') || path.includes('/all-leads')) return 'all-leads'
     if (path.includes('/discount-approvals')) return 'discount-approvals'
+    if (path.includes('/public-links')) return 'public-links'
     if (path.includes('/reports')) return 'reports'
     if (path.includes('/users') || path.includes('/team')) return 'users'
     return 'dashboard'
@@ -121,6 +127,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
     else if (tab === 'pool') navigate('/pool')
     else if (tab === 'all-leads') navigate('/leads')
     else if (tab === 'discount-approvals') navigate('/discount-approvals')
+    else if (tab === 'public-links') navigate('/public-links')
     else if (tab === 'reports') navigate('/reports')
     else if (tab === 'users') navigate('/users')
   }
@@ -1759,6 +1766,17 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
           </div>
 
           <div
+            className={`nav-item ${activeTab === 'public-links' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('public-links')
+              setMobileMenuOpen(false)
+            }}
+          >
+            <span className="nav-item-icon"><Link2 size={16} /></span>
+            <span>Public Form Links</span>
+          </div>
+
+          <div
             className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
             onClick={() => {
               setActiveTab('reports')
@@ -1859,6 +1877,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                   {activeTab === 'pool' && 'Lead Pool & Allocation'}
                   {activeTab === 'all-leads' && 'Master Company Leads Directory'}
                   {activeTab === 'discount-approvals' && 'Discount Approvals Queue'}
+                  {activeTab === 'public-links' && 'Shareable Public Form Links'}
                   {activeTab === 'reports' && 'Reports & Analytics'}
                   {activeTab === 'users' && 'Staff & Admissions Advisors Management'}
                 </h1>
@@ -3108,6 +3127,13 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
           {/* ========================================================
               TAB 4: REPORTS HUB (CARDS -> DEDICATED PAGE FOR EACH REPORT)
               ======================================================== */}
+          {activeTab === 'public-links' && (
+            <PublicLinksView
+              crmMeta={crmMeta}
+              showToast={(msg, type) => showNotify(type || 'success', msg)}
+            />
+          )}
+
           {activeTab === 'reports' && (
             !reportSlug ? (
               <div>
@@ -3270,6 +3296,15 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       Icon: Clock,
                     },
                     {
+                      slug: 'overtime',
+                      title: 'Shift Hours & Overtime Report',
+                      desc: 'Dynamically track Normal Shift, Overtime, Other Hours leads, and After-Hours System Pool routing per Sales Advisor.',
+                      color: '#4f46e5',
+                      bg: '#eef2ff',
+                      badge: 'Shifts & Overtime',
+                      Icon: Clock,
+                    },
+                    {
                       slug: 'referrals',
                       title: 'Referral Intelligence & Demographics',
                       desc: 'Track student, alumni, and lead referral sources, demographic breakdowns by course and date, leaderboard, and conversion revenue.',
@@ -3375,6 +3410,20 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                 onBack={() => navigate('/reports')}
                 showNotify={showNotify}
               />
+            ) : reportSlug === 'overtime' ? (
+              <div>
+                <div style={{ marginBottom: 14 }}>
+                  <button
+                    type="button"
+                    className="btn-pulse-secondary"
+                    onClick={() => navigate('/reports')}
+                    style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                  >
+                    <ArrowLeft size={14} /> <span>All Reports</span>
+                  </button>
+                </div>
+                <OvertimeReportView showToast={(msg, type) => showNotify(type || 'success', msg)} />
+              </div>
             ) : reportSlug === 'referrals' ? (
               <div>
                 <div style={{ marginBottom: 14 }}>
@@ -3508,9 +3557,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                 </div>
               </div>
             ) : (
-              /* Campaigns, Channels & Demographics Dedicated Page */
+              /* Upgraded Time-Based & Source-Filtered Demographics Report */
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div className="pool-action-bar">
+                <div>
                   <button
                     type="button"
                     className="btn-pulse-secondary"
@@ -3520,92 +3569,8 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                     <ArrowLeft size={14} />
                     <span>All Reports</span>
                   </button>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0f172a' }}>
-                    Campaigns, Channels &amp; Demographics Report
-                  </h3>
                 </div>
-                <div className="grid-2-col">
-                  <div className="template-card">
-                    <div className="template-card-header">
-                      <h3>Meta Campaign Performance</h3>
-                      <span className="header-badge">Lead Attribution</span>
-                    </div>
-                    <div className="template-card-body">
-                      <div className="progress-list">
-                        {stats?.campaignReport?.map((c, i) => (
-                          <div key={i} className="progress-item-row" style={{ alignItems: 'flex-start' }}>
-                            <div style={{ width: '45%' }}>
-                              <div style={{ fontSize: 12, fontWeight: 600, color: '#1e293b' }} title={c.name}>{c.name.slice(0, 32)}</div>
-                              <div style={{ fontSize: 11, color: '#64748b' }}>{c.total} Total Leads</div>
-                            </div>
-                            <div className="progress-bar-track" style={{ marginTop: 6 }}>
-                              <div className="progress-bar-fill" style={{ width: `${Math.min(c.contactRate, 100)}%` }} />
-                            </div>
-                            <span className="progress-percentage">{c.contactRate}% Contacted</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="template-card">
-                    <div className="template-card-header">
-                      <h3>Platform Split (Instagram vs Facebook)</h3>
-                      <span className="header-badge">Source Platform</span>
-                    </div>
-                    <div className="template-card-body">
-                      {stats?.platformReport?.map((p, i) => (
-                        <div key={i} className="progress-item-row">
-                          <span className="progress-country-name">{p.name}</span>
-                          <div className="progress-bar-track">
-                            <div className="progress-bar-fill" style={{ width: `${p.percentage}%`, background: p.name === 'Instagram' ? '#e1306c' : '#1877f2' }} />
-                          </div>
-                          <span className="progress-percentage">{p.count} leads ({p.percentage}%)</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <div className="grid-2-col">
-                  <div className="template-card">
-                    <div className="template-card-header">
-                      <h3>Preferred Work City / Placement</h3>
-                      <span className="header-badge">Kerala vs Abroad</span>
-                    </div>
-                    <div className="template-card-body">
-                      <div className="progress-list">
-                        {stats?.locationReport?.map((loc, i) => (
-                          <div key={i} className="progress-item-row">
-                            <span className="progress-country-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                              <MapPin size={12} color="#0284c7" />
-                              <span>{loc.name}</span>
-                            </span>
-                            <div className="progress-bar-track">
-                              <div className="progress-bar-fill" style={{ width: `${loc.percentage}%`, background: '#0284c7' }} />
-                            </div>
-                            <span className="progress-percentage">{loc.count} ({loc.percentage}%)</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="template-card">
-                    <div className="template-card-header">
-                      <h3>Qualification Demographics</h3>
-                      <span className="header-badge">Highest Education</span>
-                    </div>
-                    <div className="template-card-body">
-                      {stats?.qualificationReport?.map((q, i) => (
-                        <div key={i} className="progress-item-row">
-                          <span className="progress-country-name">{q.name}</span>
-                          <div className="progress-bar-track">
-                            <div className="progress-bar-fill" style={{ width: `${q.percentage}%`, background: '#8b5cf6' }} />
-                          </div>
-                          <span className="progress-percentage">{q.count} leads ({q.percentage}%)</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <DemographicsReportView showToast={(msg, type) => showNotify(type || 'success', msg)} />
               </div>
             )
           )}
@@ -3615,6 +3580,11 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
               ======================================================== */}
           {activeTab === 'users' && (
             <div>
+              {/* Per-Sales-Rep Custom Shift & Overtime Schedule Manager */}
+              <div style={{ marginBottom: 20 }}>
+                <TeamShiftsPanel showToast={(msg, type) => showNotify(type || 'success', msg)} />
+              </div>
+
               {/* Metric Cards Banner */}
               <div
                 style={{
@@ -5352,6 +5322,38 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                             >
                               Change
                             </button>
+                          </div>
+
+                          {/* Form Tag Input (Visible to Sales Advisors on incoming leads) */}
+                          <div
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}
+                            onClick={e => e.stopPropagation()}
+                          >
+                            <Tag size={12} color="#7c3aed" />
+                            <input
+                              type="text"
+                              value={form.formTag || ''}
+                              onChange={e => {
+                                const val = e.target.value
+                                setMetaForms(prev =>
+                                  prev.map(f =>
+                                    String(f.formId) === String(form.formId) ? { ...f, formTag: val } : f
+                                  )
+                                )
+                              }}
+                              placeholder="Add Form Tag (visible to Sales Advisors, e.g. GDA Batch)"
+                              style={{
+                                fontSize: 11,
+                                padding: '3px 8px',
+                                borderRadius: 5,
+                                border: '1px solid #cbd5e1',
+                                background: form.formTag ? '#f5f3ff' : '#fff',
+                                color: '#4c1d95',
+                                fontWeight: form.formTag ? 700 : 400,
+                                width: 280,
+                                maxWidth: '100%',
+                              }}
+                            />
                           </div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 16 }}>

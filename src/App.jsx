@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 import Login from './Login'
 import AdminDashboard from './admin/AdminDashboard'
 import SalesDashboard from './sales/SalesDashboard'
+import PublicFormPage from './pages/PublicFormPage'
 import { api } from './api'
 
 export default function App() {
@@ -66,6 +67,15 @@ export default function App() {
     navigate('/login', { replace: true })
   }
 
+  // Public student application form route (accessible with or without login)
+  if (location.pathname.startsWith('/form/')) {
+    return (
+      <Routes>
+        <Route path="/form/:slug" element={<PublicFormPage />} />
+      </Routes>
+    )
+  }
+
   if (initialCheck) {
     return (
       <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', background: '#0b1120' }}>
@@ -95,6 +105,7 @@ export default function App() {
         <Route path="/reports" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/reports/:reportSlug" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/discount-approvals" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
+        <Route path="/public-links" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/users" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/team" element={<Navigate to="/users" replace />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
@@ -110,6 +121,7 @@ export default function App() {
       <Route path="/queue" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/schedule" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/team" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
+      <Route path="/public-links" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/reports" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/reports/:reportSlug" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="*" element={<Navigate to="/queue" replace />} />

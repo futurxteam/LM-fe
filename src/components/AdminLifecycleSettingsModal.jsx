@@ -30,6 +30,10 @@ export default function AdminLifecycleSettingsModal({
   const [allowSalesFinancialEdit, setAllowSalesFinancialEdit] = useState(true)
   const [lostReasonsText, setLostReasonsText] = useState('')
   const [outcomeCategories, setOutcomeCategories] = useState([])
+  const [leadSources, setLeadSources] = useState(['Instagram', 'Facebook', 'College', 'Workshop', 'Referral', 'Other'])
+  const [newSourceInput, setNewSourceInput] = useState('')
+  const [existingCampaigns, setExistingCampaigns] = useState([])
+  const [campaignSourceMappings, setCampaignSourceMappings] = useState([])
 
   // Telegram Notification Settings & Message Templates
   const [telegramBotStatus, setTelegramBotStatus] = useState({ configured: false, botUsername: '', botName: '' })
@@ -101,6 +105,12 @@ export default function AdminLifecycleSettingsModal({
       setAllowSalesFinancialEdit(s.allowSalesFinancialEdit !== false)
       setLostReasonsText((s.lostReasons || []).join('\n'))
       setOutcomeCategories(s.outcomeCategories || [])
+      const loadedSources = (s.leadSources?.length ? s.leadSources : (res.defaultLeadSources || ['Instagram', 'Facebook', 'College', 'Workshop', 'Referral', 'Other'])).filter(
+        src => src && !/^manual(\s+entry)?$/i.test(String(src).trim())
+      )
+      setLeadSources(loadedSources)
+      setExistingCampaigns(res.existingCampaigns || [])
+      setCampaignSourceMappings(s.campaignSourceMappings || [])
       setPrograms(res.programs || [])
       if (res.telegramBotStatus) {
         setTelegramBotStatus(res.telegramBotStatus)
@@ -120,6 +130,7 @@ export default function AdminLifecycleSettingsModal({
         discountApproved: tg.events?.discountApproved !== false,
         discountRejected: tg.events?.discountRejected !== false,
         businessMilestone: tg.events?.businessMilestone !== false,
+        overtimePoolAlert: tg.events?.overtimePoolAlert !== false,
       })
       setTelegramTemplates({
         ...(res.defaultTelegramTemplates || {}),
@@ -148,6 +159,8 @@ export default function AdminLifecycleSettingsModal({
         allowSalesFinancialEdit,
         lostReasons,
         outcomeCategories,
+        leadSources,
+        campaignSourceMappings,
         telegramSettings: {
           enabled: telegramEnabled,
           events: telegramEvents,
@@ -420,6 +433,7 @@ export default function AdminLifecycleSettingsModal({
         <div className="modal-subtabs-bar">
           {[
             { id: 'policy', label: 'Lost Cycles & Business Rules' },
+            { id: 'sources', label: `Sources & Campaigns (${leadSources.length})` },
             { id: 'programs', label: `Course & Fee Structure (${programs.length})` },
             { id: 'categories', label: `Outcome Categories (${outcomeCategories.length})` },
             { id: 'telegram', label: 'Telegram Alerts & Templates' },
@@ -1418,6 +1432,133 @@ export default function AdminLifecycleSettingsModal({
                     </div>
                   )
                 })}
+              </div>
+            </div>
+          )}
+
+          {tab === 'sources' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 }}>
+                <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a', marginBottom: 6 }}>
+                  Lead Sources Master
+                </div>
+                <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10 }}>
+                  Configure available Lead Sources (used in Add Lead, Public Links, Campaign Mapping &amp; Demographics Report). &ldquo;Manual&rdquo; is excluded by policy; &ldquo;Other&rdquo; requires a description.
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                  {leadSources.map(src => (
+                    <span
+                      key={src}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '5px 10px',
+                        borderRadius: 99,
+                        background: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        color: '#1e40af',
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {src}
+                      {src.toLowerCase() !== 'other' && (
+                        <button
+                          type="button"
+                          onClick={() => setLeadSources(prev => prev.filter(s => s !== src))}
+                          style={{ border: 'none', background: 'transparent', color: '#ef4444', cursor: 'pointer', padding: 0, display: 'flex' }}
+                        >
+                          <X size={13} />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    type="text"
+                    value={newSourceInput}
+                    onChange={e => setNewSourceInput(e.target.value)}
+                    placeholder="Add new lead source (e.g. Workshop, College, Seminar)"
+                    style={{ flex: 1, padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-pulse"
+                    onClick={() => {
+                      const clean = newSourceInput.trim()
+                      if (!clean) return
+                      if (/^manual(\s+entry)?$/i.test(clean)) {
+                        showNotify?.('error', '"Manual" cannot be added as a Lead Source.')
+                        return
+                      }
+                      if (!leadSources.some(s => s.toLowerCase() === clean.toLowerCase())) {
+                        setLeadSources(prev => [...prev.filter(s => s.toLowerCase() !== 'other'), clean, 'Other'])
+                      }
+                      setNewSourceInput('')
+                    }}
+                  >
+                    <Plus size={14} /> Add Source
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 }}>
+                <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a', marginBottom: 4 }}>
+                  Link Existing Campaigns to Lead Sources
+                </div>
+                <div style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>
+                  Map Meta / Ad campaigns to a reporting source (e.g., Workshop ad campaign &rarr; <strong>Workshop</strong>, Campus campaign &rarr; <strong>College</strong>). Reports will automatically classify leads from that campaign under the linked source.
+                </div>
+                {existingCampaigns.length === 0 ? (
+                  <div style={{ padding: 16, textAlign: 'center', color: '#64748b', fontSize: 12 }}>
+                    No existing campaigns discovered yet. Once Meta forms or leads are synced, campaigns will appear here automatically.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 280, overflowY: 'auto' }}>
+                    {existingCampaigns.map(camp => {
+                      const mapped = campaignSourceMappings.find(
+                        m => m.campaignName.toLowerCase() === camp.toLowerCase()
+                      )
+                      return (
+                        <div
+                          key={camp}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                          }}
+                        >
+                          <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', flex: 1, wordBreak: 'break-word' }}>
+                            {camp}
+                          </div>
+                          <select
+                            value={mapped?.source || ''}
+                            onChange={e => {
+                              const val = e.target.value
+                              setCampaignSourceMappings(prev => {
+                                const without = prev.filter(m => m.campaignName.toLowerCase() !== camp.toLowerCase())
+                                return val ? [...without, { campaignName: camp, source: val }] : without
+                              })
+                            }}
+                            style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12, minWidth: 160, background: '#fff' }}
+                          >
+                            <option value="">Auto-detect from platform</option>
+                            {leadSources.map(s => (
+                              <option key={s} value={s}>{s}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}

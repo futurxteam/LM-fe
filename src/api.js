@@ -595,6 +595,121 @@ export const api = {
     const qs = query.toString()
     return await request(`/referrals/stats${qs ? `?${qs}` : ''}`, { method: 'GET' })
   },
+
+  // Public Form Links Manager (Admin & Group Manager) + Public Submission
+  getPublicFormLinks: async () => {
+    return await request('/public-forms', { method: 'GET' })
+  },
+
+  createPublicFormLink: async payload => {
+    return await request('/public-forms', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  updatePublicFormLink: async (id, payload) => {
+    return await request(`/public-forms/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  deletePublicFormLink: async id => {
+    return await request(`/public-forms/${id}`, { method: 'DELETE' })
+  },
+
+  getPublicFormLinkLeads: async id => {
+    return await request(`/public-forms/${id}/leads`, { method: 'GET' })
+  },
+
+  getPublicFormBySlug: async slug => {
+    const res = await fetch(`${API_BASE}/public-forms/public/${encodeURIComponent(slug)}`)
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.message || 'Form not found')
+    return data
+  },
+
+  submitPublicForm: async (slug, payload) => {
+    const res = await fetch(`${API_BASE}/public-forms/public/${encodeURIComponent(slug)}/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      const err = new Error(data.message || 'Submission failed')
+      err.code = data.code
+      throw err
+    }
+    return data
+  },
+
+  // College Bulk Excel Upload + Template Download
+  downloadCollegeTemplate: async () => {
+    const token = localStorage.getItem('leadpulse_token')
+    const res = await fetch(`${API_BASE}/leads/college-template`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!res.ok) throw new Error('Failed to download template')
+    const blob = await res.blob()
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'Futureace-College-Leads-Template.xlsx'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+  },
+
+  uploadCollegeLeadsExcel: async (file, { leadSource = 'College', autoAssign = true } = {}) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('leadSource', leadSource)
+    formData.append('autoAssign', String(autoAssign))
+    const token = localStorage.getItem('leadpulse_token')
+    const res = await fetch(`${API_BASE}/leads/upload-college`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data.message || 'Excel upload failed')
+    return data
+  },
+
+  // Per-Sales-Rep Shift & Overtime Schedule (Admin & Group Manager)
+  getTeamShifts: async () => {
+    return await request('/users/team-shifts', { method: 'GET' })
+  },
+
+  updateUserShiftSchedule: async (id, shiftSchedule) => {
+    return await request(`/users/${id}/shift`, {
+      method: 'PATCH',
+      body: JSON.stringify(shiftSchedule),
+    })
+  },
+
+  // Upgraded Demographics Report (Time + Source Filter + New Leads)
+  getDemographicsReport: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/stats/demographics${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
+
+  // Overtime & Shift Hours Report (Admin & Group Manager)
+  getOvertimeReport: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/stats/overtime-report${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
 }
 
 export default api
