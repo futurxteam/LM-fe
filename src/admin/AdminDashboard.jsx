@@ -3608,6 +3608,91 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
               ======================================================== */}
           {activeTab === 'users' && (
             <div>
+              {/* Compact Closed Shift Routing Card -> Click to Open Shift & Active Time Sets Modal */}
+              <div
+                onClick={() => setShowShiftsModal(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 12,
+                  padding: '12px 16px',
+                  marginBottom: 18,
+                  borderRadius: 10,
+                  background: '#ffffff',
+                  border: `1px solid ${shiftRoutingEnabled ? '#a7f3d0' : '#e2e8f0'}`,
+                  borderLeft: `4px solid ${shiftRoutingEnabled ? '#059669' : '#0284c7'}`,
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 8,
+                      background: shiftRoutingEnabled ? '#ecfdf5' : '#f0f9ff',
+                      color: shiftRoutingEnabled ? '#059669' : '#0284c7',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Clock size={17} />
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 800, fontSize: 14, color: '#0f172a' }}>
+                        Round-Robin Shift Routing &amp; Active Time Sets (IST)
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: 99,
+                          background: shiftRoutingEnabled ? '#dcfce7' : '#f1f5f9',
+                          color: shiftRoutingEnabled ? '#166534' : '#475569',
+                        }}
+                      >
+                        {shiftRoutingEnabled ? 'Shift: Enabled' : 'Shift: Off (24/7 Round-Robin)'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                      Toggle shift routing and configure custom per-advisor active Time Sets (e.g. Timeset 1, Timeset 2, Timeset 3).
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={e => {
+                    e.stopPropagation()
+                    setShowShiftsModal(true)
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '7px 14px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: '#0284c7',
+                    color: '#ffffff',
+                    fontWeight: 700,
+                    fontSize: 12,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Settings size={13} />
+                  <span>Configure Shifts</span>
+                </button>
+              </div>
+
               {/* Metric Cards Banner */}
               <div
                 style={{
