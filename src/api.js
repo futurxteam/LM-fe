@@ -679,9 +679,16 @@ export const api = {
     return data
   },
 
-  // Per-Sales-Rep Shift & Overtime Schedule (Admin & Group Manager)
+  // Per-Sales-Rep Shift & Active Time Sets Schedule (Admin & Group Manager)
   getTeamShifts: async () => {
     return await request('/users/team-shifts', { method: 'GET' })
+  },
+
+  updateShiftRoutingEnabled: async shiftRoutingEnabled => {
+    return await request('/users/shift-routing', {
+      method: 'PATCH',
+      body: JSON.stringify({ shiftRoutingEnabled: Boolean(shiftRoutingEnabled) }),
+    })
   },
 
   updateUserShiftSchedule: async (id, shiftSchedule) => {

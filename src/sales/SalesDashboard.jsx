@@ -112,7 +112,20 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
 
   // Manual Lead Creation Modal State
   const [showManualLeadModal, setShowManualLeadModal] = useState(false)
+  const [showShiftsModal, setShowShiftsModal] = useState(false)
+  const [shiftRoutingEnabled, setShiftRoutingEnabled] = useState(false)
   const [teamCounselors, setTeamCounselors] = useState([])
+
+  useEffect(() => {
+    if (user?.isGroupManager || user?.role === 'manager') {
+      api
+        .getTeamShifts()
+        .then(res => {
+          if (res?.success) setShiftRoutingEnabled(Boolean(res.shiftRoutingEnabled))
+        })
+        .catch(() => {})
+    }
+  }, [user?.isGroupManager, user?.role])
 
   useEffect(() => {
     // If manager or has team members, load counselors list
@@ -823,9 +836,19 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                           Icon: Clock,
                         },
                         {
+                          slug: 'shift-schedule-modal',
+                          title: 'Shift Routing & Active Time Sets (IST)',
+                          desc: 'Enable or disable Shift-Based Round-Robin (Off by default) and configure custom active Time Sets per advisor (e.g. Timeset 1, Timeset 2, Timeset 3).',
+                          color: shiftRoutingEnabled ? '#059669' : '#475569',
+                          bg: shiftRoutingEnabled ? '#ecfdf5' : '#f1f5f9',
+                          actionLabel: 'Configure Shift Modal',
+                          isModalTrigger: true,
+                          Icon: Clock,
+                        },
+                        {
                           slug: 'overtime',
-                          title: 'Shift Hours & Overtime Report',
-                          desc: 'Track Normal Shift, Overtime, and Other Hours leads dynamically using each team member’s configured shift schedule.',
+                          title: 'Shift & Active Time Sets Report',
+                          desc: 'Track leads dynamically across each team member’s custom Active Time Sets and Outside Time Sets.',
                           color: '#4f46e5',
                           bg: '#eef2ff',
                           Icon: Clock,
@@ -935,7 +958,13 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                       <div
                         key={card.slug}
                         className="template-card"
-                        onClick={() => navigate(`/reports/${card.slug}`)}
+                        onClick={() => {
+                          if (card.isModalTrigger) {
+                            setShowShiftsModal(true)
+                          } else {
+                            navigate(`/reports/${card.slug}`)
+                          }
+                        }}
                         style={{
                           padding: 18,
                           cursor: 'pointer',
@@ -970,7 +999,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                           </p>
                         </div>
                         <div style={{ paddingTop: 10, borderTop: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, fontWeight: 700, color: card.color }}>
-                          <span>Open Report Page</span>
+                          <span>{card.actionLabel || 'Open Report Page'}</span>
                           <ArrowRight size={14} />
                         </div>
                       </div>
@@ -1111,12 +1140,6 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
               </div>
 
               {/* Next Contact Schedule (Day + Next Day + Date Selector right inside Queue) */}
-              {isTeamView && (user?.isGroupManager || user?.role === 'manager') && (
-                <div style={{ marginBottom: 18 }}>
-                  <TeamShiftsPanel compact={true} showToast={(msg, type) => showNotify(type || 'success', msg)} />
-                </div>
-              )}
-
               {!isTeamView && (
                 <div style={{ marginBottom: 20 }}>
                   <FollowupScheduleView
@@ -1895,6 +1918,16 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
             loadData()
             setScheduleRefreshKey(k => k + 1)
           }}
+        />
+      )}
+
+      {/* Group Manager Shift Routing & Active Time Sets Modal (Closed by default; opens from card below SLA) */}
+      {(user?.isGroupManager || user?.role === 'manager') && (
+        <TeamShiftsPanel
+          isOpen={showShiftsModal}
+          onClose={() => setShowShiftsModal(false)}
+          onStatusChange={val => setShiftRoutingEnabled(Boolean(val))}
+          showToast={(msg, type) => showNotify(type || 'success', msg)}
         />
       )}
     </div>

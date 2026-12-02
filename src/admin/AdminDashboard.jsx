@@ -94,6 +94,17 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   const location = useLocation()
   const navigate = useNavigate()
   const [showMyProfileModal, setShowMyProfileModal] = useState(false)
+  const [showShiftsModal, setShowShiftsModal] = useState(false)
+  const [shiftRoutingEnabled, setShiftRoutingEnabled] = useState(false)
+
+  useEffect(() => {
+    api
+      .getTeamShifts()
+      .then(res => {
+        if (res?.success) setShiftRoutingEnabled(Boolean(res.shiftRoutingEnabled))
+      })
+      .catch(() => {})
+  }, [])
 
   // Derive active tab from URL path (stays on refreshed page!)
   const getTabFromPath = path => {
@@ -3296,12 +3307,23 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       Icon: Clock,
                     },
                     {
+                      slug: 'shift-schedule-modal',
+                      title: 'Shift Routing & Active Time Sets (IST)',
+                      desc: 'Enable or disable Shift-Based Round-Robin (Off by default) and configure custom active Time Sets per advisor (e.g. Timeset 1, Timeset 2, Timeset 3).',
+                      color: shiftRoutingEnabled ? '#059669' : '#475569',
+                      bg: shiftRoutingEnabled ? '#ecfdf5' : '#f1f5f9',
+                      badge: shiftRoutingEnabled ? 'Shift: Enabled' : 'Shift: Off (24/7)',
+                      actionLabel: 'Configure Shift Modal',
+                      isModalTrigger: true,
+                      Icon: Settings,
+                    },
+                    {
                       slug: 'overtime',
-                      title: 'Shift Hours & Overtime Report',
-                      desc: 'Dynamically track Normal Shift, Overtime, Other Hours leads, and After-Hours System Pool routing per Sales Advisor.',
+                      title: 'Shift & Active Time Sets Report',
+                      desc: 'Track leads dynamically across each advisor’s custom Active Time Sets, Outside Time Sets, and System Pool routing.',
                       color: '#4f46e5',
                       bg: '#eef2ff',
-                      badge: 'Shifts & Overtime',
+                      badge: 'Active Time Sets',
                       Icon: Clock,
                     },
                     {
@@ -3319,7 +3341,13 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       <div
                         key={card.slug}
                         className="template-card"
-                        onClick={() => navigate(`/reports/${card.slug}`)}
+                        onClick={() => {
+                          if (card.isModalTrigger) {
+                            setShowShiftsModal(true)
+                          } else {
+                            navigate(`/reports/${card.slug}`)
+                          }
+                        }}
                         style={{
                           padding: 18,
                           cursor: 'pointer',
@@ -3379,7 +3407,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                             color: card.color,
                           }}
                         >
-                          <span>Open Report Page</span>
+                          <span>{card.actionLabel || 'Open Report Page'}</span>
                           <ArrowRight size={14} />
                         </div>
                       </div>
@@ -3580,11 +3608,6 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
               ======================================================== */}
           {activeTab === 'users' && (
             <div>
-              {/* Per-Sales-Rep Custom Shift & Overtime Schedule Manager */}
-              <div style={{ marginBottom: 20 }}>
-                <TeamShiftsPanel showToast={(msg, type) => showNotify(type || 'success', msg)} />
-              </div>
-
               {/* Metric Cards Banner */}
               <div
                 style={{
@@ -7832,6 +7855,14 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
           }
         }}
         showNotify={showNotify}
+      />
+
+      {/* Shift Routing & Active Time Sets Modal (Closed by default; opens from card below SLA) */}
+      <TeamShiftsPanel
+        isOpen={showShiftsModal}
+        onClose={() => setShowShiftsModal(false)}
+        onStatusChange={val => setShiftRoutingEnabled(Boolean(val))}
+        showToast={(msg, type) => showNotify(type || 'success', msg)}
       />
     </div>
   )
