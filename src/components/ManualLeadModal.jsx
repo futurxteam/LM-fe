@@ -47,7 +47,7 @@ export default function ManualLeadModal({
         const clean = res.leadSources.filter(s => s && !/^manual(\s+entry)?$/i.test(String(s).trim()))
         if (clean.length > 0) setLeadSources(clean)
       }
-    }).catch(() => { })
+    }).catch(() => {})
     return () => { active = false }
   }, [])
 
@@ -510,733 +510,781 @@ export default function ManualLeadModal({
             </div>
           </div>
         ) : (
-          /* Body Form */
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-            <div className="modal-body" style={{ padding: '16px 18px', overflowY: 'auto', flex: 1, WebkitOverflowScrolling: 'touch' }}>
-              {/* Field: Lead Source (No Manual option; Other requires Description) */}
-              <div className={leadSource.toLowerCase() === 'other' || leadSource === 'College' ? 'responsive-grid-2' : ''} style={{ marginBottom: 14 }}>
+        /* Body Form */
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          <div className="modal-body" style={{ padding: '16px 18px', overflowY: 'auto', flex: 1, WebkitOverflowScrolling: 'touch' }}>
+            {/* Field: Lead Source (No Manual option; Other requires Description) */}
+            <div className={leadSource.toLowerCase() === 'other' || leadSource === 'College' ? 'responsive-grid-2' : ''} style={{ marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                  LEAD SOURCE * <span style={{ fontSize: 11, fontWeight: 400, color: '#64748b' }}>(Required)</span>
+                </label>
+                <select
+                  required
+                  value={leadSource}
+                  onChange={e => setLeadSource(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
+                >
+                  <option value="">-- Select Lead Source --</option>
+                  {leadSources.map(src => (
+                    <option key={src} value={src}>{src}</option>
+                  ))}
+                </select>
+              </div>
+              {leadSource.toLowerCase() === 'other' && (
                 <div>
                   <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                    LEAD SOURCE * <span style={{ fontSize: 11, fontWeight: 400, color: '#64748b' }}>(Required)</span>
+                    SOURCE DESCRIPTION *
                   </label>
-                  <select
+                  <input
+                    type="text"
                     required
-                    value={leadSource}
-                    onChange={e => setLeadSource(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
-                  >
-                    <option value="">-- Select Lead Source --</option>
-                    {leadSources.map(src => (
-                      <option key={src} value={src}>{src}</option>
-                    ))}
-                  </select>
+                    placeholder="Specify where this lead came from..."
+                    value={sourceDescription}
+                    onChange={e => setSourceDescription(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
                 </div>
-                {leadSource.toLowerCase() === 'other' && (
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                      SOURCE DESCRIPTION *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Specify where this lead came from..."
-                      value={sourceDescription}
-                      onChange={e => setSourceDescription(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                    />
-                  </div>
-                )}
-                {leadSource === 'College' && (
-                  <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                      COLLEGE NAME
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Enter student's college name"
-                      value={collegeName}
-                      onChange={e => setCollegeName(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                    />
-                  </div>
-                )}
-              </div>
-              {/* Field: Name */}
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                  FULL NAME * <span style={{ fontSize: 11, fontWeight: 400, color: '#64748b' }}>(Required)</span>
+              )}
+              {leadSource === 'College' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                    COLLEGE NAME
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter student's college name"
+                    value={collegeName}
+                    onChange={e => setCollegeName(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+              )}
+            </div>
+            {/* Field: Name */}
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                FULL NAME * <span style={{ fontSize: 11, fontWeight: 400, color: '#64748b' }}>(Required)</span>
+              </label>
+              <input
+                type="text"
+                autoCapitalize="words"
+                placeholder="Candidate student full name"
+                value={fullName}
+                onChange={e => setFullName(e.target.value)}
+                required
+                style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
+              />
+            </div>
+
+            {/* Field: Phone & Email */}
+            <div className="responsive-grid-2" style={{ marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                  PHONE NUMBER *
                 </label>
                 <input
-                  type="text"
-                  autoCapitalize="words"
-                  placeholder="Candidate student full name"
-                  value={fullName}
-                  onChange={e => setFullName(e.target.value)}
-                  required
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="+91 9876543210"
+                  value={phone}
+                  onChange={e => setPhone(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
                 />
               </div>
-
-              {/* Field: Phone & Email */}
-              <div className="responsive-grid-2" style={{ marginBottom: 14 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    PHONE NUMBER *
-                  </label>
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="+91 9876543210"
-                    value={phone}
-                    onChange={e => setPhone(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    EMAIL ADDRESS
-                  </label>
-                  <input
-                    type="email"
-                    inputMode="email"
-                    autoCapitalize="none"
-                    placeholder="student@example.com"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                  />
-                </div>
-              </div>
-
-              {/* Field: Qualification & Age */}
-              <div className="responsive-grid-2" style={{ marginBottom: 14 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    QUALIFICATION
-                  </label>
-                  <select
-                    value={qualification}
-                    onChange={e => setQualification(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
-                  >
-                    <option value="">-- Select Qualification --</option>
-                    {QUALIFICATIONS.map(q => (
-                      <option key={q} value={q}>{q}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    AGE (NUMERIC)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="Age in years"
-                    min="14"
-                    max="70"
-                    value={age}
-                    onChange={e => setAge(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                  />
-                </div>
-              </div>
-
-              {/* Field: State & District */}
-              <div className={state === 'Other' ? 'responsive-grid-3' : 'responsive-grid-2'} style={{ marginBottom: 14 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    STATE
-                  </label>
-                  <select
-                    value={state}
-                    onChange={e => {
-                      const nextState = e.target.value
-                      setState(nextState)
-                      if (!nextState) {
-                        setDistrict('')
-                        setOtherState('')
-                      } else if (nextState !== 'Kerala' && KERALA_DISTRICTS.includes(district)) {
-                        setDistrict('')
-                      }
-                    }}
-                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
-                  >
-                    <option value="">-- Select State --</option>
-                    <option value="Kerala">Kerala</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                {state === 'Other' && (
-                  <div>
-                    <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                      STATE NAME
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Enter state name"
-                      value={otherState}
-                      onChange={e => setOtherState(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    DISTRICT {state === 'Kerala' ? '(Kerala Districts)' : ''}
-                  </label>
-                  {state === 'Kerala' ? (
-                    <select
-                      value={district}
-                      onChange={e => setDistrict(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
-                    >
-                      <option value="">-- Select District --</option>
-                      {KERALA_DISTRICTS.map(d => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      placeholder={state === 'Other' ? 'District / City name' : 'Select State first'}
-                      disabled={!state}
-                      value={district}
-                      onChange={e => setDistrict(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: !state ? '#f8fafc' : '#fff' }}
-                    />
-                  )}
-                </div>
-              </div>
-
-              {/* Field: Inquired Course Program & Conditional Course Variant */}
-              <div className="responsive-grid-2" style={{ marginBottom: 14 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    INQUIRED COURSE PROGRAM
-                  </label>
-                  <select
-                    value={courseProgram}
-                    onChange={e => handleProgramChange(e.target.value)}
-                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
-                  >
-                    {COURSE_PROGRAMS.map(p => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Conditional Course Variant: Only shown for Healthcare Management */}
-                {courseProgram === 'Healthcare Management' && (
-                  <div>
-                    <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#0369a1', marginBottom: 4 }}>
-                      COURSE VARIANT (CONDITIONAL)
-                    </label>
-                    <select
-                      value={courseVariant}
-                      onChange={e => setCourseVariant(e.target.value)}
-                      style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #38bdf8', background: '#f0f9ff' }}
-                    >
-                      {HEALTHCARE_VARIANTS.map(v => (
-                        <option key={v} value={v}>{v}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-
-              {/* Field: Customer Category */}
-              <div style={{ marginBottom: 16 }}>
+              <div>
                 <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                  CUSTOMER CATEGORY
+                  EMAIL ADDRESS
+                </label>
+                <input
+                  type="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  placeholder="student@example.com"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
+                />
+              </div>
+            </div>
+
+            {/* Field: Qualification & Age */}
+            <div className="responsive-grid-2" style={{ marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                  QUALIFICATION
                 </label>
                 <select
-                  value={customerCategory}
-                  onChange={e => setCustomerCategory(e.target.value)}
+                  value={qualification}
+                  onChange={e => setQualification(e.target.value)}
                   style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
                 >
-                  {CUSTOMER_CATEGORIES.map(c => (
-                    <option key={c} value={c}>{c}</option>
+                  <option value="">-- Select Qualification --</option>
+                  {QUALIFICATIONS.map(q => (
+                    <option key={q} value={q}>{q}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                  AGE (NUMERIC)
+                </label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="Age in years"
+                  min="14"
+                  max="70"
+                  value={age}
+                  onChange={e => setAge(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
+                />
+              </div>
+            </div>
+
+            {/* Field: State & District */}
+            <div className={state === 'Other' ? 'responsive-grid-3' : 'responsive-grid-2'} style={{ marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                  STATE
+                </label>
+                <select
+                  value={state}
+                  onChange={e => {
+                    const nextState = e.target.value
+                    setState(nextState)
+                    if (!nextState) {
+                      setDistrict('')
+                      setOtherState('')
+                    } else if (nextState !== 'Kerala' && KERALA_DISTRICTS.includes(district)) {
+                      setDistrict('')
+                    }
+                  }}
+                  style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
+                >
+                  <option value="">-- Select State --</option>
+                  <option value="Kerala">Kerala</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              {state === 'Other' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                    STATE NAME
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter state name"
+                    value={otherState}
+                    onChange={e => setOtherState(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                  DISTRICT {state === 'Kerala' ? '(Kerala Districts)' : ''}
+                </label>
+                {state === 'Kerala' ? (
+                  <select
+                    value={district}
+                    onChange={e => setDistrict(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
+                  >
+                    <option value="">-- Select District --</option>
+                    {KERALA_DISTRICTS.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    placeholder={state === 'Other' ? 'District / City name' : 'Select State first'}
+                    disabled={!state}
+                    value={district}
+                    onChange={e => setDistrict(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: !state ? '#f8fafc' : '#fff' }}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Field: Inquired Course Program & Conditional Course Variant */}
+            <div className="responsive-grid-2" style={{ marginBottom: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                  INQUIRED COURSE PROGRAM
+                </label>
+                <select
+                  value={courseProgram}
+                  onChange={e => handleProgramChange(e.target.value)}
+                  style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
+                >
+                  {COURSE_PROGRAMS.map(p => (
+                    <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
               </div>
 
-              {/* Referral Attachment Section */}
-              <div
-                style={{
-                  marginBottom: 16,
-                  padding: '14px',
-                  borderRadius: 8,
-                  background: hasReferral ? '#f8fafc' : '#ffffff',
-                  border: hasReferral ? '1.5px solid #0284c7' : '1px dashed #cbd5e1',
-                  transition: 'all 0.2s ease',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      cursor: 'pointer',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: '#0f172a',
-                      margin: 0,
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={hasReferral}
-                      onChange={e => {
-                        setHasReferral(e.target.checked)
-                        if (!e.target.checked) {
-                          setSelectedReferrer(null)
-                          setReferrerSearch('')
-                          setReferrerResults([])
-                        }
-                      }}
-                      style={{ width: 16, height: 16, accentColor: '#0284c7', cursor: 'pointer' }}
-                    />
-                    <Share2 size={16} color={hasReferral ? '#0284c7' : '#64748b'} />
-                    <span>Attach Referral Source (Referred by Student, Alumni, or Lead)</span>
-                  </label>
-                  {hasReferral && (
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: '2px 8px',
-                        borderRadius: 12,
-                        background: '#e0f2fe',
-                        color: '#0369a1',
-                      }}
-                    >
-                      Referral Enabled
-                    </span>
-                  )}
-                </div>
-
-                {hasReferral && (
-                  <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
-                    {/* Referrer Type Selector (3 options as requested) */}
-                    <div style={{ marginBottom: 12 }}>
-                      <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
-                        REFERRER CLASSIFICATION
-                      </span>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReferrerType('student')
-                            setSelectedReferrer(null)
-                            setReferrerSearch('')
-                          }}
-                          style={{
-                            padding: '10px 8px',
-                            borderRadius: 6,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 6,
-                            minHeight: 40,
-                            border: referrerType === 'student' ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
-                            background: referrerType === 'student' ? '#eff6ff' : '#fff',
-                            color: referrerType === 'student' ? '#1d4ed8' : '#475569',
-                          }}
-                        >
-                          <GraduationCap size={15} />
-                          <span>Verified Student</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReferrerType('alumni')
-                            setSelectedReferrer(null)
-                            setReferrerSearch('')
-                          }}
-                          style={{
-                            padding: '10px 8px',
-                            borderRadius: 6,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 6,
-                            minHeight: 40,
-                            border: referrerType === 'alumni' ? '1.5px solid #059669' : '1px solid #cbd5e1',
-                            background: referrerType === 'alumni' ? '#ecfdf5' : '#fff',
-                            color: referrerType === 'alumni' ? '#047857' : '#475569',
-                          }}
-                        >
-                          <Award size={15} />
-                          <span>Verified Alumni</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReferrerType('lead')
-                            setSelectedReferrer(null)
-                            setReferrerSearch('')
-                          }}
-                          style={{
-                            padding: '10px 8px',
-                            borderRadius: 6,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 6,
-                            minHeight: 40,
-                            border: referrerType === 'lead' ? '1.5px solid #7c3aed' : '1px solid #cbd5e1',
-                            background: referrerType === 'lead' ? '#f5f3ff' : '#fff',
-                            color: referrerType === 'lead' ? '#6d28d9' : '#475569',
-                          }}
-                        >
-                          <User size={15} />
-                          <span>Existing Lead</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Selected Referrer Card Preview */}
-                    {selectedReferrer ? (
-                      <div
-                        style={{
-                          padding: 10,
-                          borderRadius: 8,
-                          background: '#fff',
-                          border: '1px solid #bbf7d0',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <div
-                            style={{
-                              width: 34,
-                              height: 34,
-                              borderRadius: '50%',
-                              background:
-                                selectedReferrer.type === 'alumni'
-                                  ? '#dcfce7'
-                                  : selectedReferrer.type === 'student'
-                                    ? '#dbeafe'
-                                    : '#f3e8ff',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color:
-                                selectedReferrer.type === 'alumni'
-                                  ? '#15803d'
-                                  : selectedReferrer.type === 'student'
-                                    ? '#1d4ed8'
-                                    : '#7e22ce',
-                              fontWeight: 700,
-                              fontSize: 12,
-                            }}
-                          >
-                            <CheckCircle2 size={18} />
-                          </div>
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
-                                {selectedReferrer.name}
-                              </span>
-                              <span
-                                style={{
-                                  fontSize: 10,
-                                  fontWeight: 700,
-                                  padding: '1px 6px',
-                                  borderRadius: 4,
-                                  background:
-                                    selectedReferrer.type === 'alumni'
-                                      ? '#ecfdf5'
-                                      : selectedReferrer.type === 'student'
-                                        ? '#eff6ff'
-                                        : '#f5f3ff',
-                                  color:
-                                    selectedReferrer.type === 'alumni'
-                                      ? '#047857'
-                                      : selectedReferrer.type === 'student'
-                                        ? '#1d4ed8'
-                                        : '#6d28d9',
-                                }}
-                              >
-                                {selectedReferrer.type === 'alumni'
-                                  ? 'Verified LMS Alumni (Graduated)'
-                                  : selectedReferrer.type === 'student'
-                                    ? 'Verified LMS Student'
-                                    : 'Existing Lead'}
-                              </span>
-                            </div>
-                            <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                              {selectedReferrer.phone}
-                              {selectedReferrer.course ? ` • ${selectedReferrer.course}` : ''}
-                              {selectedReferrer.batch ? ` (${selectedReferrer.batch})` : ''}
-                            </div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedReferrer(null)
-                            setReferrerSearch('')
-                          }}
-                          style={{
-                            background: '#fef2f2',
-                            border: '1px solid #fecaca',
-                            color: '#dc2626',
-                            borderRadius: 6,
-                            padding: '4px 10px',
-                            fontSize: 11,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Change
-                        </button>
-                      </div>
-                    ) : (
-                      /* Search input with live dropdown */
-                      <div style={{ position: 'relative' }}>
-                        <div style={{ position: 'relative' }}>
-                          <input
-                            type="text"
-                            placeholder={
-                              referrerType === 'alumni'
-                                ? 'Search graduated alumni by name, phone, or batch...'
-                                : referrerType === 'student'
-                                  ? 'Search LMS active student by name, phone, or roll no...'
-                                  : 'Search CRM leads by name or phone...'
-                            }
-                            value={referrerSearch}
-                            onChange={e => setReferrerSearch(e.target.value)}
-                            style={{
-                              width: '100%',
-                              padding: '8px 12px 8px 34px',
-                              fontSize: 12,
-                              borderRadius: 6,
-                              border: '1px solid #cbd5e1',
-                              background: '#fff',
-                            }}
-                          />
-                          <Search
-                            size={15}
-                            color="#94a3b8"
-                            style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }}
-                          />
-                          {isSearchingReferrer && (
-                            <span
-                              style={{
-                                position: 'absolute',
-                                right: 10,
-                                top: '50%',
-                                transform: 'translateY(-50%)',
-                                fontSize: 10,
-                                color: '#0284c7',
-                                fontWeight: 600,
-                              }}
-                            >
-                              Searching LMS API...
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Dropdown Results */}
-                        {referrerResults.length > 0 && (
-                          <div
-                            style={{
-                              position: 'absolute',
-                              top: '100%',
-                              left: 0,
-                              right: 0,
-                              marginTop: 4,
-                              background: '#fff',
-                              borderRadius: 8,
-                              boxShadow: '0 10px 25px -5px rgba(0,0,0,0.15), 0 8px 10px -6px rgba(0,0,0,0.1)',
-                              border: '1px solid #cbd5e1',
-                              maxHeight: 220,
-                              overflowY: 'auto',
-                              zIndex: 20,
-                            }}
-                          >
-                            {referrerResults.map((item, idx) => (
-                              <div
-                                key={item.id || item.leadId || idx}
-                                onClick={() => {
-                                  setSelectedReferrer(item)
-                                  setReferrerResults([])
-                                }}
-                                style={{
-                                  padding: '8px 12px',
-                                  borderBottom: '1px solid #f1f5f9',
-                                  cursor: 'pointer',
-                                  transition: 'background 0.15s ease',
-                                }}
-                                onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
-                                onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
-                              >
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                  <span style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
-                                    {item.name}
-                                  </span>
-                                  <span
-                                    style={{
-                                      fontSize: 10,
-                                      fontWeight: 700,
-                                      padding: '1px 6px',
-                                      borderRadius: 4,
-                                      background:
-                                        item.type === 'alumni'
-                                          ? '#dcfce7'
-                                          : item.type === 'student'
-                                            ? '#dbeafe'
-                                            : '#f3e8ff',
-                                      color:
-                                        item.type === 'alumni'
-                                          ? '#15803d'
-                                          : item.type === 'student'
-                                            ? '#1d4ed8'
-                                            : '#6d28d9',
-                                    }}
-                                  >
-                                    {item.type === 'alumni'
-                                      ? 'Verified Alumni'
-                                      : item.type === 'student'
-                                        ? 'Verified Student'
-                                        : 'Lead'}
-                                  </span>
-                                </div>
-                                <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                                  {item.phone}
-                                  {item.course ? ` • ${item.course}` : ''}
-                                  {item.batch ? ` (${item.batch})` : ''}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {referrerSearch.trim() && !isSearchingReferrer && referrerResults.length === 0 && (
-                          <div
-                            style={{
-                              marginTop: 4,
-                              padding: '8px 12px',
-                              background: '#f8fafc',
-                              borderRadius: 6,
-                              fontSize: 11,
-                              color: '#64748b',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 6,
-                            }}
-                          >
-                            <AlertCircle size={14} color="#94a3b8" />
-                            <span>No {referrerType} matching &quot;{referrerSearch}&quot; found via LMS API.</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Field: Lead Routing / Destination */}
-              {isRegularSales ? (
-                <div style={{ background: '#f0fdf4', padding: '12px 14px', borderRadius: 8, border: '1px solid #86efac', display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <UserCheck size={18} color="#16a34a" style={{ flexShrink: 0 }} />
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#166534' }}>
-                      Assigned To: You ({currentUser?.name || 'Sales Advisor'})
-                    </div>
-                    <div style={{ fontSize: 11, color: '#15803d', marginTop: 2 }}>
-                      This lead will be directly added to your personal admissions outreach queue.
-                    </div>
-                  </div>
-                </div>
-              ) : isManager ? (
-                <div style={{ background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #cbd5e1' }}>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                    TEAM LEAD ALLOCATION (MANAGER)
+              {/* Conditional Course Variant: Only shown for Healthcare Management */}
+              {courseProgram === 'Healthcare Management' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#0369a1', marginBottom: 4 }}>
+                    COURSE VARIANT (CONDITIONAL)
                   </label>
                   <select
-                    value={assignDestination}
-                    onChange={e => setAssignDestination(e.target.value)}
-                    style={{ width: '100%', padding: '8px 12px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
+                    value={courseVariant}
+                    onChange={e => setCourseVariant(e.target.value)}
+                    style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #38bdf8', background: '#f0f9ff' }}
                   >
-                    <option value={currentUser?.id || currentUser?._id || ''}>
-                      Assign to Me ({currentUser?.name || 'Manager'})
-                    </option>
-                    {teamCounselors.filter(c => String(c.id || c._id) !== String(currentUser?.id || currentUser?._id)).length > 0 && (
-                      <optgroup label="Assign to Team Member">
-                        {teamCounselors
-                          .filter(c => String(c.id || c._id) !== String(currentUser?.id || currentUser?._id))
-                          .map(c => (
-                            <option key={c.id || c._id} value={c.id || c._id}>
-                              {c.name} ({c.title || 'Admissions Counselor'})
-                            </option>
-                          ))}
-                      </optgroup>
-                    )}
+                    {HEALTHCARE_VARIANTS.map(v => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
                   </select>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
-                    As Manager, you can assign this lead to yourself or any counselor in your team.
-                  </div>
-                </div>
-              ) : (
-                <div style={{ background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #cbd5e1' }}>
-                  <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                    LEAD ALLOCATION DESTINATION
-                  </label>
-                  <select
-                    value={assignDestination}
-                    onChange={e => setAssignDestination(e.target.value)}
-                    style={{ width: '100%', padding: '8px 12px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
-                  >
-                    <option value="auto">
-                      (Recommended) Auto Round-Robin to Counselor Queue (Capacity-Aware)
-                    </option>
-                    <optgroup label="Direct Counselor Queue (100% Routing)">
-                      {counselors.map(c => (
-                        <option key={c.id || c._id} value={c.id || c._id}>
-                          {c.name} ({c.title || 'Admissions Counselor'})
-                        </option>
-                      ))}
-                    </optgroup>
-                    <option value="pool">
-                      System Pool (Unassigned) - Requires manual allocation later
-                    </option>
-                  </select>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
-                    Default: Assigns directly to the admissions counselor with the lowest active backlog.
-                  </div>
                 </div>
               )}
             </div>
 
-            {/* Footer */}
+            {/* Field: Customer Category */}
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                CUSTOMER CATEGORY
+              </label>
+              <select
+                value={customerCategory}
+                onChange={e => setCustomerCategory(e.target.value)}
+                style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
+              >
+                {CUSTOMER_CATEGORIES.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Referral Attachment Section */}
             <div
-              className="modal-footer"
               style={{
-                borderTop: '1px solid #e2e8f0',
-                padding: '12px 18px',
-                display: 'flex',
-                gap: 10,
-                background: '#ffffff',
-                flexShrink: 0,
+                marginBottom: 16,
+                padding: '14px',
+                borderRadius: 8,
+                background: hasReferral ? '#f8fafc' : '#ffffff',
+                border: hasReferral ? '1.5px solid #0284c7' : '1px dashed #cbd5e1',
+                transition: 'all 0.2s ease',
               }}
             >
-              <but
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: '#0f172a',
+                    margin: 0,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={hasReferral}
+                    onChange={e => {
+                      setHasReferral(e.target.checked)
+                      if (!e.target.checked) {
+                        setSelectedReferrer(null)
+                        setReferrerSearch('')
+                        setReferrerResults([])
+                      }
+                    }}
+                    style={{ width: 16, height: 16, accentColor: '#0284c7', cursor: 'pointer' }}
+                  />
+                  <Share2 size={16} color={hasReferral ? '#0284c7' : '#64748b'} />
+                  <span>Attach Referral Source (Referred by Student, Alumni, or Lead)</span>
+                </label>
+                {hasReferral && (
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: 12,
+                      background: '#e0f2fe',
+                      color: '#0369a1',
+                    }}
+                  >
+                    Referral Enabled
+                  </span>
+                )}
+              </div>
+
+              {hasReferral && (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
+                  {/* Referrer Type Selector (3 options as requested) */}
+                  <div style={{ marginBottom: 12 }}>
+                    <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                      REFERRER CLASSIFICATION
+                    </span>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8 }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReferrerType('student')
+                          setSelectedReferrer(null)
+                          setReferrerSearch('')
+                        }}
+                        style={{
+                          padding: '10px 8px',
+                          borderRadius: 6,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          minHeight: 40,
+                          border: referrerType === 'student' ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                          background: referrerType === 'student' ? '#eff6ff' : '#fff',
+                          color: referrerType === 'student' ? '#1d4ed8' : '#475569',
+                        }}
+                      >
+                        <GraduationCap size={15} />
+                        <span>Verified Student</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReferrerType('alumni')
+                          setSelectedReferrer(null)
+                          setReferrerSearch('')
+                        }}
+                        style={{
+                          padding: '10px 8px',
+                          borderRadius: 6,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          minHeight: 40,
+                          border: referrerType === 'alumni' ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                          background: referrerType === 'alumni' ? '#ecfdf5' : '#fff',
+                          color: referrerType === 'alumni' ? '#047857' : '#475569',
+                        }}
+                      >
+                        <Award size={15} />
+                        <span>Verified Alumni</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReferrerType('lead')
+                          setSelectedReferrer(null)
+                          setReferrerSearch('')
+                        }}
+                        style={{
+                          padding: '10px 8px',
+                          borderRadius: 6,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          minHeight: 40,
+                          border: referrerType === 'lead' ? '1.5px solid #7c3aed' : '1px solid #cbd5e1',
+                          background: referrerType === 'lead' ? '#f5f3ff' : '#fff',
+                          color: referrerType === 'lead' ? '#6d28d9' : '#475569',
+                        }}
+                      >
+                        <User size={15} />
+                        <span>Existing Lead</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Selected Referrer Card Preview */}
+                  {selectedReferrer ? (
+                    <div
+                      style={{
+                        padding: 10,
+                        borderRadius: 8,
+                        background: '#fff',
+                        border: '1px solid #bbf7d0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: '50%',
+                            background:
+                              selectedReferrer.type === 'alumni'
+                                ? '#dcfce7'
+                                : selectedReferrer.type === 'student'
+                                ? '#dbeafe'
+                                : '#f3e8ff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color:
+                              selectedReferrer.type === 'alumni'
+                                ? '#15803d'
+                                : selectedReferrer.type === 'student'
+                                ? '#1d4ed8'
+                                : '#7e22ce',
+                            fontWeight: 700,
+                            fontSize: 12,
+                          }}
+                        >
+                          <CheckCircle2 size={18} />
+                        </div>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
+                              {selectedReferrer.name}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                                background:
+                                  selectedReferrer.type === 'alumni'
+                                    ? '#ecfdf5'
+                                    : selectedReferrer.type === 'student'
+                                    ? '#eff6ff'
+                                    : '#f5f3ff',
+                                color:
+                                  selectedReferrer.type === 'alumni'
+                                    ? '#047857'
+                                    : selectedReferrer.type === 'student'
+                                    ? '#1d4ed8'
+                                    : '#6d28d9',
+                              }}
+                            >
+                              {selectedReferrer.type === 'alumni'
+                                ? 'Verified LMS Alumni (Graduated)'
+                                : selectedReferrer.type === 'student'
+                                ? 'Verified LMS Student'
+                                : 'Existing Lead'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                            {selectedReferrer.phone}
+                            {selectedReferrer.course ? ` • ${selectedReferrer.course}` : ''}
+                            {selectedReferrer.batch ? ` (${selectedReferrer.batch})` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedReferrer(null)
+                          setReferrerSearch('')
+                        }}
+                        style={{
+                          background: '#fef2f2',
+                          border: '1px solid #fecaca',
+                          color: '#dc2626',
+                          borderRadius: 6,
+                          padding: '4px 10px',
+                          fontSize: 11,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Change
+                      </button>
+                    </div>
+                  ) : (
+                    /* Search input with live dropdown */
+                    <div style={{ position: 'relative' }}>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          type="text"
+                          placeholder={
+                            referrerType === 'alumni'
+                              ? 'Search graduated alumni by name, phone, or batch...'
+                              : referrerType === 'student'
+                              ? 'Search LMS active student by name, phone, or roll no...'
+                              : 'Search CRM leads by name or phone...'
+                          }
+                          value={referrerSearch}
+                          onChange={e => setReferrerSearch(e.target.value)}
+                          style={{
+                            width: '100%',
+                            padding: '8px 12px 8px 34px',
+                            fontSize: 12,
+                            borderRadius: 6,
+                            border: '1px solid #cbd5e1',
+                            background: '#fff',
+                          }}
+                        />
+                        <Search
+                          size={15}
+                          color="#94a3b8"
+                          style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }}
+                        />
+                        {isSearchingReferrer && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              right: 10,
+                              top: '50%',
+                              transform: 'translateY(-50%)',
+                              fontSize: 10,
+                              color: '#0284c7',
+                              fontWeight: 600,
+                            }}
+                          >
+                            Searching LMS API...
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Dropdown Results */}
+                      {referrerResults.length > 0 && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '100%',
+                            left: 0,
+                            right: 0,
+                            marginTop: 4,
+                            background: '#fff',
+                            borderRadius: 8,
+                            boxShadow: '0 10px 25px -5px rgba(0,0,0,0.15), 0 8px 10px -6px rgba(0,0,0,0.1)',
+                            border: '1px solid #cbd5e1',
+                            maxHeight: 220,
+                            overflowY: 'auto',
+                            zIndex: 20,
+                          }}
+                        >
+                          {referrerResults.map((item, idx) => (
+                            <div
+                              key={item.id || item.leadId || idx}
+                              onClick={() => {
+                                setSelectedReferrer(item)
+                                setReferrerResults([])
+                              }}
+                              style={{
+                                padding: '8px 12px',
+                                borderBottom: '1px solid #f1f5f9',
+                                cursor: 'pointer',
+                                transition: 'background 0.15s ease',
+                              }}
+                              onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
+                              onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <span style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
+                                  {item.name}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: 700,
+                                    padding: '1px 6px',
+                                    borderRadius: 4,
+                                    background:
+                                      item.type === 'alumni'
+                                        ? '#dcfce7'
+                                        : item.type === 'student'
+                                        ? '#dbeafe'
+                                        : '#f3e8ff',
+                                    color:
+                                      item.type === 'alumni'
+                                        ? '#15803d'
+                                        : item.type === 'student'
+                                        ? '#1d4ed8'
+                                        : '#6d28d9',
+                                  }}
+                                >
+                                  {item.type === 'alumni'
+                                    ? 'Verified Alumni'
+                                    : item.type === 'student'
+                                    ? 'Verified Student'
+                                    : 'Lead'}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                                {item.phone}
+                                {item.course ? ` • ${item.course}` : ''}
+                                {item.batch ? ` (${item.batch})` : ''}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {referrerSearch.trim() && !isSearchingReferrer && referrerResults.length === 0 && (
+                        <div
+                          style={{
+                            marginTop: 4,
+                            padding: '8px 12px',
+                            background: '#f8fafc',
+                            borderRadius: 6,
+                            fontSize: 11,
+                            color: '#64748b',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <AlertCircle size={14} color="#94a3b8" />
+                          <span>No {referrerType} matching &quot;{referrerSearch}&quot; found via LMS API.</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Field: Lead Routing / Destination */}
+            {isRegularSales ? (
+              <div style={{ background: '#f0fdf4', padding: '12px 14px', borderRadius: 8, border: '1px solid #86efac', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <UserCheck size={18} color="#16a34a" style={{ flexShrink: 0 }} />
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#166534' }}>
+                    Assigned To: You ({currentUser?.name || 'Sales Advisor'})
+                  </div>
+                  <div style={{ fontSize: 11, color: '#15803d', marginTop: 2 }}>
+                    This lead will be directly added to your personal admissions outreach queue.
+                  </div>
+                </div>
+              </div>
+            ) : isManager ? (
+              <div style={{ background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #cbd5e1' }}>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                  TEAM LEAD ALLOCATION (MANAGER)
+                </label>
+                <select
+                  value={assignDestination}
+                  onChange={e => setAssignDestination(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
+                >
+                  <option value={currentUser?.id || currentUser?._id || ''}>
+                    Assign to Me ({currentUser?.name || 'Manager'})
+                  </option>
+                  {teamCounselors.filter(c => String(c.id || c._id) !== String(currentUser?.id || currentUser?._id)).length > 0 && (
+                    <optgroup label="Assign to Team Member">
+                      {teamCounselors
+                        .filter(c => String(c.id || c._id) !== String(currentUser?.id || currentUser?._id))
+                        .map(c => (
+                          <option key={c.id || c._id} value={c.id || c._id}>
+                            {c.name} ({c.title || 'Admissions Counselor'})
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
+                </select>
+                <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                  As Manager, you can assign this lead to yourself or any counselor in your team.
+                </div>
+              </div>
+            ) : (
+              <div style={{ background: '#f8fafc', padding: 12, borderRadius: 8, border: '1px solid #cbd5e1' }}>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                  LEAD ALLOCATION DESTINATION
+                </label>
+                <select
+                  value={assignDestination}
+                  onChange={e => setAssignDestination(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
+                >
+                  <option value="auto">
+                    (Recommended) Auto Round-Robin to Counselor Queue (Capacity-Aware)
+                  </option>
+                  <optgroup label="Direct Counselor Queue (100% Routing)">
+                    {counselors.map(c => (
+                      <option key={c.id || c._id} value={c.id || c._id}>
+                        {c.name} ({c.title || 'Admissions Counselor'})
+                      </option>
+                    ))}
+                  </optgroup>
+                  <option value="pool">
+                    System Pool (Unassigned) - Requires manual allocation later
+                  </option>
+                </select>
+                <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>
+                  Default: Assigns directly to the admissions counselor with the lowest active backlog.
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div
+            className="modal-footer"
+            style={{
+              borderTop: '1px solid #e2e8f0',
+              padding: '12px 18px',
+              display: 'flex',
+              gap: 10,
+              background: '#ffffff',
+              flexShrink: 0,
+            }}
+          >
+            <button
+              type="button"
+              className="btn-pulse-secondary"
+              onClick={onClose}
+              disabled={saving}
+              style={{
+                flex: 1,
+                minHeight: 44,
+                padding: '10px 16px',
+                fontSize: 13,
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn-pulse"
+              style={{
+                flex: 2,
+                minHeight: 44,
+                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                color: '#ffffff',
+                border: 'none',
+                fontWeight: 700,
+                fontSize: 13,
+                padding: '10px 20px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                boxShadow: '0 2px 6px rgba(16, 185, 129, 0.25)',
+              }}
+            >
+              <Sparkles size={16} />
+              <span>{saving ? 'Creating Lead...' : 'Create Student Lead'}</span>
+            </button>
+          </div>
+        </form>
+        )}
+      </div>
+    </div>
+  )
+}
+
