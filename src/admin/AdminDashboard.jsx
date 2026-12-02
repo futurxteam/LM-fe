@@ -2067,7 +2067,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                         <tr>
                           <th>Counselor</th>
                           <th>Specialty Territory</th>
-                          <th>Assigned</th>
+                          <th>Active (Total)</th>
                           <th>Contacted</th>
                           <th>Contact Rate %</th>
                         </tr>
@@ -2082,7 +2082,14 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                               </div>
                             </td>
                             <td style={{ fontSize: 12, color: '#475569' }}>{rep.specialty}</td>
-                            <td style={{ fontWeight: 600 }}>{rep.totalAssigned || 0}</td>
+                            <td>
+                              <span style={{ fontWeight: 800, color: '#047857', fontSize: 14 }}>
+                                {rep.activeCount ?? 0}
+                              </span>
+                              <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, marginLeft: 5 }}>
+                                ({rep.totalAssigned || 0})
+                              </span>
+                            </td>
                             <td style={{ color: '#166534', fontWeight: 600 }}>{rep.contactedCount || 0}</td>
                             <td>
                               <span style={{ fontWeight: 700, color: '#10b981' }}>{rep.contactRate || 0}%</span>
