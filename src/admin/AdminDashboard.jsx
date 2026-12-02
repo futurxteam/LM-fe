@@ -1796,8 +1796,11 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981' }} />
                 {r.name}
               </span>
-              <span style={{ fontSize: 11, background: 'rgba(255,255,255,0.1)', padding: '1px 6px', borderRadius: 4 }}>
-                {r.totalAssigned || 0} leads
+              <span
+                style={{ fontSize: 11, background: 'rgba(255,255,255,0.1)', padding: '1px 6px', borderRadius: 4 }}
+                title={`Active open leads (excludes Converted, Onboarded, Lost & Non-Prospect). Total history: ${r.totalAssigned || 0}`}
+              >
+                {r.activeCount ?? 0} active
               </span>
             </div>
           ))}
@@ -4183,9 +4186,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                                     {u.role === 'sales' ? (
                                       <div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: '#0f172a', flexWrap: 'wrap' }}>
-                                          <span>{u.historicalLeadsCount ?? u.totalAssigned ?? 0} Total History</span>
-                                          <span style={{ fontSize: 11, color: '#0369a1', fontWeight: 600 }}>
-                                            ({u.totalAssigned || 0} Assigned)
+                                          <span style={{ color: '#047857' }}>{u.openAssignedCount ?? u.activeCount ?? 0} Active</span>
+                                          <span style={{ fontSize: 11, color: '#64748b', fontWeight: 500 }}>
+                                            ({u.historicalLeadsCount ?? u.totalAssigned ?? 0} Total History)
                                           </span>
                                         </div>
                                         <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>

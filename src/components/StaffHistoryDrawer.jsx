@@ -217,32 +217,42 @@ export default function StaffHistoryDrawer({
         {/* Body */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* Summary KPI Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10 }}>
-            <div className="template-card" style={{ padding: '12px 14px' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Allocated History</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>{summary.totalAllocatedHistory || 0}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: 10 }}>
+            <div className="template-card" style={{ padding: '10px 12px' }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Assigned</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>{summary.currentlyAssigned ?? summary.totalAllocatedHistory ?? 0}</div>
+              <div style={{ fontSize: 10, color: '#64748b' }}>History: {summary.totalAllocatedHistory || 0}</div>
             </div>
-            <div className="template-card" style={{ padding: '12px 14px' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#0369a1', textTransform: 'uppercase' }}>Initial Advisor On</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#0284c7', marginTop: 2 }}>{summary.initialAdvisorCount || 0}</div>
+            <div className="template-card" style={{ padding: '10px 12px', borderTop: '3px solid #0284c7' }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#0369a1', textTransform: 'uppercase' }}>Current Active</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#0284c7', marginTop: 2 }}>{summary.currentlyActive ?? 0}</div>
+              <div style={{ fontSize: 10, color: '#64748b' }}>Open Queue</div>
             </div>
-            <div className="template-card" style={{ padding: '12px 14px' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>Currently Assigned</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#1e293b', marginTop: 2 }}>{summary.currentlyAssigned || 0}</div>
-            </div>
-            <div className="template-card" style={{ padding: '12px 14px' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', textTransform: 'uppercase' }}>Conv / Onboarded</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#059669', marginTop: 2 }}>
-                {(summary.convertedCount || 0) + (summary.onboardedCount || 0)}
+            <div className="template-card" style={{ padding: '10px 12px', borderTop: '3px solid #059669' }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', textTransform: 'uppercase' }}>Qual / Conv / Onb</div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: '#059669', marginTop: 2 }}>
+                {summary.qualifiedCount || 0} / {summary.convertedCount || 0} / {summary.onboardedCount || 0}
               </div>
+              <div style={{ fontSize: 10, color: '#64748b' }}>Business Deals</div>
             </div>
-            <div className="template-card" style={{ padding: '12px 14px' }}>
+            <div className="template-card" style={{ padding: '10px 12px', borderTop: '3px solid #dc2626' }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#b91c1c', textTransform: 'uppercase' }}>Lost</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#dc2626', marginTop: 2 }}>{summary.lostCount || 0}</div>
+              <div style={{ fontSize: 10, color: '#64748b' }}>Lost Pool</div>
+            </div>
+            <div className="template-card" style={{ padding: '10px 12px', borderTop: '3px solid #64748b' }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>Non Prospect</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#334155', marginTop: 2 }}>{summary.nonProspectCount || 0}</div>
+              <div style={{ fontSize: 10, color: '#64748b' }}>Non-Connect: {summary.nonConnectCount || 0}</div>
+            </div>
+            <div className="template-card" style={{ padding: '10px 12px' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#6d28d9', textTransform: 'uppercase' }}>Steps Logged</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: '#7c3aed', marginTop: 2 }}>{summary.totalStepsLogged || 0}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#7c3aed', marginTop: 2 }}>{summary.totalStepsLogged || 0}</div>
+              <div style={{ fontSize: 10, color: '#64748b' }}>Initial Adv: {summary.initialAdvisorCount || 0}</div>
             </div>
-            <div className="template-card" style={{ padding: '12px 14px' }}>
+            <div className="template-card" style={{ padding: '10px 12px' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', textTransform: 'uppercase' }}>Fees / Paid</div>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{formatINR(summary.totalBusinessValue || 0)}</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a', marginTop: 3 }}>{formatINR(summary.totalBusinessValue || 0)}</div>
               <div style={{ fontSize: 11, fontWeight: 700, color: '#059669' }}>Paid: {formatINR(summary.totalPaidAmount || 0)}</div>
             </div>
           </div>

@@ -631,17 +631,17 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
                               background: !l.isContacted
                                 ? '#fee2e2'
                                 : (l.responseMinutes || 0) <= 15
-                                ? '#dcfce7'
-                                : (l.responseMinutes || 0) <= 60
-                                ? '#fef3c7'
-                                : '#f1f5f9',
+                                  ? '#dcfce7'
+                                  : (l.responseMinutes || 0) <= 60
+                                    ? '#fef3c7'
+                                    : '#f1f5f9',
                               color: !l.isContacted
                                 ? '#b91c1c'
                                 : (l.responseMinutes || 0) <= 15
-                                ? '#15803d'
-                                : (l.responseMinutes || 0) <= 60
-                                ? '#92400e'
-                                : '#334155',
+                                  ? '#15803d'
+                                  : (l.responseMinutes || 0) <= 60
+                                    ? '#92400e'
+                                    : '#334155',
                             }}
                           >
                             {l.isContacted ? formatDuration(l.responseMinutes) : `Waiting ${formatDuration(l.pendingMinutes)}`}
