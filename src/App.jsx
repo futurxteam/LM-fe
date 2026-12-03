@@ -6,11 +6,23 @@ import SalesDashboard from './sales/SalesDashboard'
 import PublicFormPage from './pages/PublicFormPage'
 import { api } from './api'
 
+const ADMISSIONS_HOST = 'admissions.futureaceacademy.com'
+const MAIN_WEBSITE_URL = 'https://www.futureaceacademy.com'
+
+function ExternalRedirect({ to }) {
+  useEffect(() => {
+    window.location.replace(to)
+  }, [to])
+  return null
+}
+
 export default function App() {
   const [user, setUser] = useState(null)
   const [initialCheck, setInitialCheck] = useState(true)
   const navigate = useNavigate()
   const location = useLocation()
+  const isAdmissionsHost =
+    typeof window !== 'undefined' && window.location.hostname.toLowerCase() === ADMISSIONS_HOST
 
   useEffect(() => {
     let active = true
@@ -65,6 +77,16 @@ export default function App() {
     localStorage.removeItem('leadpulse_user')
     setUser(null)
     navigate('/login', { replace: true })
+  }
+
+  // Dedicated Admissions Subdomain: only serve public forms; root & all other paths redirect to main website
+  if (isAdmissionsHost) {
+    return (
+      <Routes>
+        <Route path="/form/:slug" element={<PublicFormPage />} />
+        <Route path="*" element={<ExternalRedirect to={MAIN_WEBSITE_URL} />} />
+      </Routes>
+    )
   }
 
   // Public student application form route (accessible with or without login)

@@ -60,7 +60,15 @@ export default function PublicLinksView({ crmMeta, showToast }) {
     loadLinks()
   }, [loadLinks])
 
-  const getShareUrl = slug => `${window.location.origin}/form/${slug}`
+  const getShareUrl = slug => {
+    const isLocal =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    const base = isLocal
+      ? window.location.origin
+      : (import.meta.env.VITE_PUBLIC_FORM_BASE_URL || 'https://admissions.futureaceacademy.com').replace(/\/+$/, '')
+    return `${base}/form/${slug}`
+  }
 
   const handleCopy = (e, link) => {
     e.stopPropagation()
