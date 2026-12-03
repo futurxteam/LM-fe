@@ -189,153 +189,160 @@ export default function DiscountApprovalsView({ onCountsChanged, showNotify }) {
         </div>
       </div>
 
-      {/* Paginated Table (30 per page) */}
-      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, overflowX: 'auto' }}>
-        <table className="master-table" style={{ width: '100%', fontSize: 12 }}>
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Program & Target Status</th>
-              <th>Initial Fee</th>
-              <th>Requested Agreed</th>
-              <th>Discount</th>
-              <th>Reason</th>
-              <th>Requested By</th>
-              <th>Status</th>
-              <th style={{ textAlign: 'right' }}>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: 32, color: '#64748b' }}>
-                  Loading discount approval requests...
-                </td>
-              </tr>
-            ) : requests.length === 0 ? (
-              <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: 32, color: '#94a3b8' }}>
-                  No {statusTab === 'ALL' ? '' : statusTab.toLowerCase()} discount requests found.
-                </td>
-              </tr>
-            ) : (
-              requests.map(r => {
-                const effAgreed = r.status === 'APPROVED' && r.finalAgreedAmount !== null ? r.finalAgreedAmount : r.requestedAgreedAmount
-                const effDisc = r.status === 'APPROVED' && r.finalDiscountAmount !== null ? r.finalDiscountAmount : r.requestedDiscountAmount
-                const pct = r.standardCourseFee > 0 ? Math.round((effDisc / r.standardCourseFee) * 1000) / 10 : 0
-                return (
-                  <tr
-                    key={r.id}
-                    onClick={() => openReviewModal(r)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td>
-                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{r.leadName}</div>
-                      <div style={{ fontSize: 11, color: '#64748b' }}>{r.leadPhone}</div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{r.programName || 'Program'}</div>
-                      <div style={{ fontSize: 10, color: '#0369a1', fontWeight: 700 }}>{r.targetStatus}</div>
-                    </td>
-                    <td>{formatINR(r.standardCourseFee)}</td>
-                    <td style={{ fontWeight: 700, color: '#0f172a' }}>{formatINR(effAgreed)}</td>
-                    <td>
-                      <div style={{ fontWeight: 800, color: '#be123c' }}>-{formatINR(effDisc)}</div>
-                      <div style={{ fontSize: 10, color: '#9f1239' }}>({pct}%)</div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{r.discountReason}</div>
-                      {r.discountReasonDescription && (
-                        <div style={{ fontSize: 10, color: '#64748b', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {r.discountReasonDescription}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{r.requestedBy?.name || 'Staff'}</div>
-                      <div style={{ fontSize: 10, color: '#64748b' }}>
-                        {new Date(r.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                    </td>
-                    <td>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 800,
-                          padding: '3px 8px',
-                          borderRadius: 12,
-                          background: r.status === 'PENDING' ? '#fef3c7' : r.status === 'APPROVED' ? '#dcfce7' : '#fee2e2',
-                          color: r.status === 'PENDING' ? '#92400e' : r.status === 'APPROVED' ? '#15803d' : '#b91c1c',
-                        }}
-                      >
-                        {r.status}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation()
-                          openReviewModal(r)
-                        }}
-                        className={r.status === 'PENDING' ? 'btn-pulse' : 'btn-pulse-secondary'}
-                        style={{ fontSize: 11, padding: '5px 10px' }}
-                      >
-                        {r.status === 'PENDING' ? 'Review' : 'View'}
-                      </button>
-                    </td>
-                  </tr>
-                )
-              })
-            )}
-          </tbody>
-        </table>
-
-        {/* Pagination Footer (30 per page) */}
-        <div
-          style={{
-            padding: '12px 16px',
-            borderTop: '1px solid #e2e8f0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: 12,
-            color: '#64748b',
-          }}
-        >
-          <span>
-            Showing {requests.length} of {pagination.total} request(s) (30 per page)
+      {/* Paginated Table (30 per page) — Styled identically to All Leads Table */}
+      <div className="template-card">
+        <div className="template-card-header">
+          <h3>Discount Approval Requests</h3>
+          <span className="header-badge">
+            Page {pagination.page} of {pagination.totalPages} ({pagination.total} total request{pagination.total === 1 ? '' : 's'})
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              type="button"
-              disabled={pagination.page <= 1}
-              onClick={() => {
-                const next = pagination.page - 1
-                setPage(next)
-                loadApprovals(next)
-              }}
-              className="btn-pulse-secondary"
-              style={{ padding: '4px 10px', fontSize: 12, opacity: pagination.page <= 1 ? 0.5 : 1 }}
-            >
-              <ChevronLeft size={14} />
-            </button>
+        </div>
+        <div className="template-card-body" style={{ padding: 0 }}>
+          {loading ? (
+            <div className="data-loader-container">
+              <div className="data-loader-spinner" />
+              <div className="data-loader-text">Loading discount approval requests...</div>
+            </div>
+          ) : requests.length === 0 ? (
+            <div style={{ padding: '44px 20px', textAlign: 'center', color: '#64748b', fontSize: 13 }}>
+              No {statusTab === 'ALL' ? '' : statusTab.toLowerCase()} discount requests found.
+            </div>
+          ) : (
+            <div className="leads-table-container">
+              <table className="leads-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Program &amp; Target Status</th>
+                    <th>Initial Fee</th>
+                    <th>Requested Agreed</th>
+                    <th>Discount</th>
+                    <th>Reason</th>
+                    <th>Requested By</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {requests.map(r => {
+                    const effAgreed = r.status === 'APPROVED' && r.finalAgreedAmount !== null ? r.finalAgreedAmount : r.requestedAgreedAmount
+                    const effDisc = r.status === 'APPROVED' && r.finalDiscountAmount !== null ? r.finalDiscountAmount : r.requestedDiscountAmount
+                    const pct = r.standardCourseFee > 0 ? Math.round((effDisc / r.standardCourseFee) * 1000) / 10 : 0
+                    return (
+                      <tr
+                        key={r.id}
+                        onClick={() => openReviewModal(r)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <td>
+                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{r.leadName}</div>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>{r.leadPhone}</div>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600, color: '#0f172a' }}>{r.programName || 'Program'}</div>
+                          <div style={{ fontSize: 10, color: '#0369a1', fontWeight: 700 }}>{r.targetStatus}</div>
+                        </td>
+                        <td style={{ fontWeight: 600, color: '#334155' }}>{formatINR(r.standardCourseFee)}</td>
+                        <td style={{ fontWeight: 700, color: '#0f172a' }}>{formatINR(effAgreed)}</td>
+                        <td>
+                          <div style={{ fontWeight: 800, color: '#be123c' }}>-{formatINR(effDisc)}</div>
+                          <div style={{ fontSize: 10, color: '#9f1239' }}>({pct}%)</div>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600, color: '#1e293b' }}>{r.discountReason}</div>
+                          {r.discountReasonDescription && (
+                            <div style={{ fontSize: 11, color: '#64748b', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {r.discountReasonDescription}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600, color: '#1e293b' }}>{r.requestedBy?.name || 'Staff'}</div>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>
+                            {new Date(r.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 800,
+                              padding: '3px 9px',
+                              borderRadius: 12,
+                              background: r.status === 'PENDING' ? '#fef3c7' : r.status === 'APPROVED' ? '#dcfce7' : '#fee2e2',
+                              color: r.status === 'PENDING' ? '#92400e' : r.status === 'APPROVED' ? '#15803d' : '#b91c1c',
+                            }}
+                          >
+                            {r.status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            onClick={e => {
+                              e.stopPropagation()
+                              openReviewModal(r)
+                            }}
+                            className={r.status === 'PENDING' ? 'btn-pulse' : 'btn-pulse-secondary'}
+                            style={{ fontSize: 11, padding: '6px 12px' }}
+                          >
+                            {r.status === 'PENDING' ? 'Review' : 'View'}
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* Pagination Footer (30 per page) */}
+          <div
+            style={{
+              padding: '12px 16px',
+              borderTop: '1px solid #e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: 12,
+              color: '#64748b',
+            }}
+          >
             <span>
-              Page {pagination.page} / {pagination.totalPages}
+              Showing {requests.length} of {pagination.total} request(s) (30 per page)
             </span>
-            <button
-              type="button"
-              disabled={pagination.page >= pagination.totalPages}
-              onClick={() => {
-                const next = pagination.page + 1
-                setPage(next)
-                loadApprovals(next)
-              }}
-              className="btn-pulse-secondary"
-              style={{ padding: '4px 10px', fontSize: 12, opacity: pagination.page >= pagination.totalPages ? 0.5 : 1 }}
-            >
-              <ChevronRight size={14} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                disabled={pagination.page <= 1}
+                onClick={() => {
+                  const next = pagination.page - 1
+                  setPage(next)
+                  loadApprovals(next)
+                }}
+                className="btn-pulse-secondary"
+                style={{ padding: '4px 10px', fontSize: 12, opacity: pagination.page <= 1 ? 0.5 : 1 }}
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <span>
+                Page {pagination.page} / {pagination.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={pagination.page >= pagination.totalPages}
+                onClick={() => {
+                  const next = pagination.page + 1
+                  setPage(next)
+                  loadApprovals(next)
+                }}
+                className="btn-pulse-secondary"
+                style={{ padding: '4px 10px', fontSize: 12, opacity: pagination.page >= pagination.totalPages ? 0.5 : 1 }}
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
