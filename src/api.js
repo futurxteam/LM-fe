@@ -624,14 +624,14 @@ export const api = {
   },
 
   getPublicFormBySlug: async slug => {
-    const res = await fetch(`${API_BASE}/public-forms/public/${encodeURIComponent(slug)}`)
+    const res = await fetch(`${BASE_URL}/public-forms/public/${encodeURIComponent(slug)}`)
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.message || 'Form not found')
     return data
   },
 
   submitPublicForm: async (slug, payload) => {
-    const res = await fetch(`${API_BASE}/public-forms/public/${encodeURIComponent(slug)}/submit`, {
+    const res = await fetch(`${BASE_URL}/public-forms/public/${encodeURIComponent(slug)}/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -648,7 +648,7 @@ export const api = {
   // College Bulk Excel Upload + Template Download
   downloadCollegeTemplate: async () => {
     const token = localStorage.getItem('leadpulse_token')
-    const res = await fetch(`${API_BASE}/leads/college-template`, {
+    const res = await fetch(`${BASE_URL}/leads/college-template`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     if (!res.ok) throw new Error('Failed to download template')
@@ -669,7 +669,7 @@ export const api = {
     formData.append('leadSource', leadSource)
     formData.append('autoAssign', String(autoAssign))
     const token = localStorage.getItem('leadpulse_token')
-    const res = await fetch(`${API_BASE}/leads/upload-college`, {
+    const res = await fetch(`${BASE_URL}/leads/upload-college`, {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
