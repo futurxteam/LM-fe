@@ -478,14 +478,31 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
         </div>
       )}
 
-      {/* Table */}
-      <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, overflowX: 'auto' }}>
+      {/* Common Table Card (matches All Leads Table UI) */}
+      <div className="template-card">
+        <div className="template-card-header">
+          <h3>
+            {activeTab === 'reps'
+              ? 'Response SLA by Sales Rep'
+              : drilldownRep
+                ? `${drilldownRep.repName}'s Assigned & Contacted Leads`
+                : 'Lead-Level Response Log'}
+          </h3>
+          <span className="header-badge">
+            {activeTab === 'reps'
+              ? `${bySalesRep.length} Sales Rep${bySalesRep.length === 1 ? '' : 's'}`
+              : `Page ${pagination.page} of ${pagination.totalPages} (${pagination.total} total)`}
+          </span>
+        </div>
+        <div className="template-card-body" style={{ padding: 0 }}>
         {loading ? (
-          <div style={{ padding: 36, textAlign: 'center', color: '#64748b', fontSize: 13 }}>
-            Loading Round-Robin Response SLA report...
+          <div className="data-loader-container">
+            <div className="data-loader-spinner" />
+            <div className="data-loader-text">Loading Round-Robin Response SLA report...</div>
           </div>
         ) : activeTab === 'reps' ? (
-          <table className="master-table" style={{ width: '100%', fontSize: 12 }}>
+          <div className="leads-table-container">
+          <table className="leads-table">
             <thead>
               <tr>
                 <th>Sales Rep / Group</th>
@@ -578,9 +595,11 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
               )}
             </tbody>
           </table>
+          </div>
         ) : (
           <>
-            <table className="master-table" style={{ width: '100%', fontSize: 12 }}>
+            <div className="leads-table-container">
+            <table className="leads-table">
               <thead>
                 <tr>
                   <th>Lead</th>
@@ -668,6 +687,7 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
                 )}
               </tbody>
             </table>
+            </div>
 
             {/* Always-Visible Clean Pagination Bar */}
             <div
@@ -754,6 +774,7 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   )
