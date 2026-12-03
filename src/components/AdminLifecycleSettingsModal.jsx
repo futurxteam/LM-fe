@@ -1045,7 +1045,7 @@ export default function AdminLifecycleSettingsModal({
                 Click <strong>Save Policy</strong> below to persist category edits.
               </div>
             </div>
-          ) : (
+          ) : tab === 'telegram' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {/* Bot Status Banner */}
               <div
@@ -1434,7 +1434,7 @@ export default function AdminLifecycleSettingsModal({
                 })}
               </div>
             </div>
-          )}
+          ) : null}
 
           {tab === 'sources' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
