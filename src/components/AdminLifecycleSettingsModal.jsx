@@ -1521,6 +1521,8 @@ export default function AdminLifecycleSettingsModal({
                       const mapped = campaignSourceMappings.find(
                         m => m.campaignName.toLowerCase() === camp.toLowerCase()
                       )
+                      const isMapped = Boolean(mapped?.source)
+                      const isEnabled = isMapped && mapped.enabled !== false
                       return (
                         <div
                           key={camp}
@@ -1531,29 +1533,66 @@ export default function AdminLifecycleSettingsModal({
                             gap: 10,
                             padding: '8px 10px',
                             borderRadius: 8,
-                            background: '#f8fafc',
-                            border: '1px solid #e2e8f0',
+                            background: isMapped ? (isEnabled ? '#f0f9ff' : '#f8fafc') : '#f8fafc',
+                            border: isMapped ? (isEnabled ? '1px solid #bae6fd' : '1px dashed #cbd5e1') : '1px solid #e2e8f0',
+                            flexWrap: 'wrap',
                           }}
                         >
-                          <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', flex: 1, wordBreak: 'break-word' }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', flex: 1, minWidth: 160, wordBreak: 'break-word' }}>
                             {camp}
+                            {isMapped && !isEnabled && (
+                              <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#64748b', background: '#e2e8f0', padding: '1px 6px', borderRadius: 99 }}>
+                                Disabled (reverted to platform)
+                              </span>
+                            )}
                           </div>
-                          <select
-                            value={mapped?.source || ''}
-                            onChange={e => {
-                              const val = e.target.value
-                              setCampaignSourceMappings(prev => {
-                                const without = prev.filter(m => m.campaignName.toLowerCase() !== camp.toLowerCase())
-                                return val ? [...without, { campaignName: camp, source: val }] : without
-                              })
-                            }}
-                            style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12, minWidth: 160, background: '#fff' }}
-                          >
-                            <option value="">Auto-detect from platform</option>
-                            {leadSources.map(s => (
-                              <option key={s} value={s}>{s}</option>
-                            ))}
-                          </select>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <select
+                              value={mapped?.source || ''}
+                              onChange={e => {
+                                const val = e.target.value
+                                setCampaignSourceMappings(prev => {
+                                  const without = prev.filter(m => m.campaignName.toLowerCase() !== camp.toLowerCase())
+                                  return val ? [...without, { campaignName: camp, source: val, enabled: true }] : without
+                                })
+                              }}
+                              style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12, minWidth: 155, background: '#fff' }}
+                            >
+                              <option value="">Auto-detect (Original Platform)</option>
+                              {leadSources.map(s => (
+                                <option key={s} value={s}>{s}</option>
+                              ))}
+                            </select>
+
+                            {isMapped && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCampaignSourceMappings(prev =>
+                                    prev.map(m =>
+                                      m.campaignName.toLowerCase() === camp.toLowerCase()
+                                        ? { ...m, enabled: !(m.enabled !== false) }
+                                        : m
+                                    )
+                                  )
+                                }}
+                                style={{
+                                  padding: '5px 10px',
+                                  borderRadius: 6,
+                                  border: 'none',
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  background: isEnabled ? '#dcfce7' : '#e2e8f0',
+                                  color: isEnabled ? '#166534' : '#475569',
+                                  minWidth: 70,
+                                }}
+                                title={isEnabled ? 'Disable mapping (data reverts to original platform)' : 'Enable mapping (data moves to linked source)'}
+                              >
+                                {isEnabled ? 'Enabled' : 'Disabled'}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )
                     })}
