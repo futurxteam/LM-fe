@@ -698,7 +698,7 @@ export const api = {
     })
   },
 
-  // Upgraded Demographics Report (Time + Source Filter + New Leads)
+  // Upgraded Demographics Report (Time + Source Filter + On-Demand Paginated Drilldown)
   getDemographicsReport: async (params = {}) => {
     const query = new URLSearchParams()
     Object.entries(params).forEach(([k, v]) => {
@@ -706,6 +706,15 @@ export const api = {
     })
     const qs = query.toString()
     return await request(`/stats/demographics${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
+
+  getDemographicsLeads: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/stats/demographics/leads${qs ? `?${qs}` : ''}`, { method: 'GET' })
   },
 
   // Overtime & Shift Hours Report (Admin & Group Manager)
