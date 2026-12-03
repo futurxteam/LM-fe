@@ -1522,7 +1522,7 @@ export default function AdminLifecycleSettingsModal({
                         m => m.campaignName.toLowerCase() === camp.toLowerCase()
                       )
                       const isMapped = Boolean(mapped?.source)
-                      const isEnabled = isMapped && mapped.enabled !== false
+                      const currentMode = mapped?.mode || (mapped?.enabled === false ? 'platform_only' : 'linked_only')
                       return (
                         <div
                           key={camp}
@@ -1533,64 +1533,84 @@ export default function AdminLifecycleSettingsModal({
                             gap: 10,
                             padding: '8px 10px',
                             borderRadius: 8,
-                            background: isMapped ? (isEnabled ? '#f0f9ff' : '#f8fafc') : '#f8fafc',
-                            border: isMapped ? (isEnabled ? '1px solid #bae6fd' : '1px dashed #cbd5e1') : '1px solid #e2e8f0',
+                            background: isMapped
+                              ? currentMode === 'both'
+                                ? '#f5f3ff'
+                                : currentMode === 'linked_only'
+                                  ? '#f0f9ff'
+                                  : '#f8fafc'
+                              : '#f8fafc',
+                            border: isMapped
+                              ? currentMode === 'both'
+                                ? '1px solid #ddd6fe'
+                                : currentMode === 'linked_only'
+                                  ? '1px solid #bae6fd'
+                                  : '1px dashed #cbd5e1'
+                              : '1px solid #e2e8f0',
                             flexWrap: 'wrap',
                           }}
                         >
-                          <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', flex: 1, minWidth: 160, wordBreak: 'break-word' }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', flex: 1, minWidth: 150, wordBreak: 'break-word' }}>
                             {camp}
-                            {isMapped && !isEnabled && (
-                              <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#64748b', background: '#e2e8f0', padding: '1px 6px', borderRadius: 99 }}>
-                                Disabled (reverted to platform)
-                              </span>
-                            )}
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                             <select
                               value={mapped?.source || ''}
                               onChange={e => {
                                 const val = e.target.value
                                 setCampaignSourceMappings(prev => {
                                   const without = prev.filter(m => m.campaignName.toLowerCase() !== camp.toLowerCase())
-                                  return val ? [...without, { campaignName: camp, source: val, enabled: true }] : without
+                                  return val
+                                    ? [...without, { campaignName: camp, source: val, mode: mapped?.mode || 'linked_only', enabled: true }]
+                                    : without
                                 })
                               }}
-                              style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12, minWidth: 155, background: '#fff' }}
+                              style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12, minWidth: 145, background: '#fff' }}
                             >
-                              <option value="">Auto-detect (Original Platform)</option>
+                              <option value="">Original Platform Only</option>
                               {leadSources.map(s => (
                                 <option key={s} value={s}>{s}</option>
                               ))}
                             </select>
 
                             {isMapped && (
-                              <button
-                                type="button"
-                                onClick={() => {
+                              <select
+                                value={currentMode}
+                                onChange={e => {
+                                  const nextMode = e.target.value
                                   setCampaignSourceMappings(prev =>
                                     prev.map(m =>
                                       m.campaignName.toLowerCase() === camp.toLowerCase()
-                                        ? { ...m, enabled: !(m.enabled !== false) }
+                                        ? { ...m, mode: nextMode, enabled: nextMode !== 'platform_only' }
                                         : m
                                     )
                                   )
                                 }}
                                 style={{
-                                  padding: '5px 10px',
+                                  padding: '6px 8px',
                                   borderRadius: 6,
-                                  border: 'none',
+                                  border: '1px solid #cbd5e1',
                                   fontSize: 11,
                                   fontWeight: 700,
-                                  cursor: 'pointer',
-                                  background: isEnabled ? '#dcfce7' : '#e2e8f0',
-                                  color: isEnabled ? '#166534' : '#475569',
-                                  minWidth: 70,
+                                  background:
+                                    currentMode === 'both'
+                                      ? '#ede9fe'
+                                      : currentMode === 'linked_only'
+                                        ? '#dcfce7'
+                                        : '#e2e8f0',
+                                  color:
+                                    currentMode === 'both'
+                                      ? '#5b21b6'
+                                      : currentMode === 'linked_only'
+                                        ? '#166534'
+                                        : '#475569',
                                 }}
-                                title={isEnabled ? 'Disable mapping (data reverts to original platform)' : 'Enable mapping (data moves to linked source)'}
+                                title="Choose where leads from this campaign appear in Demographics & Source filters"
                               >
-                                {isEnabled ? 'Enabled' : 'Disabled'}
-                              </button>
+                                <option value="linked_only">Linked Source Only ({mapped.source})</option>
+                                <option value="both">Both ({mapped.source} + Platform)</option>
+                                <option value="platform_only">Platform Only (Disabled)</option>
+                              </select>
                             )}
                           </div>
                         </div>
