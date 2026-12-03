@@ -1,7 +1,27 @@
 import React, { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
-import { CheckCircle2, AlertCircle, GraduationCap, FileText, Send } from 'lucide-react'
+import { CheckCircle2, AlertCircle, Send } from 'lucide-react'
 import { api } from '../api'
+
+const inputStyle = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: '10px 12px',
+  borderRadius: 8,
+  border: '1px solid #cbd5e1',
+  fontSize: 14,
+  color: '#0f172a',
+  background: '#ffffff',
+  outline: 'none',
+}
+
+const labelStyle = {
+  display: 'block',
+  fontSize: 12,
+  fontWeight: 600,
+  color: '#334155',
+  marginBottom: 5,
+}
 
 export default function PublicFormPage() {
   const { slug } = useParams()
@@ -67,21 +87,40 @@ export default function PublicFormPage() {
     }
   }
 
+  const pageShellStyle = {
+    position: 'fixed',
+    inset: 0,
+    overflowY: 'auto',
+    WebkitOverflowScrolling: 'touch',
+    background: '#f8fafc',
+    padding: '24px 14px 48px',
+  }
+
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9' }}>
-        <div style={{ color: '#475569', fontWeight: 600 }}>Loading application form...</div>
+      <div style={{ ...pageShellStyle, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ color: '#475569', fontSize: 14, fontWeight: 600 }}>Loading form...</div>
       </div>
     )
   }
 
   if (!formMeta) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f1f5f9', padding: 16 }}>
-        <div style={{ background: '#fff', borderRadius: 16, padding: 32, maxWidth: 440, textAlign: 'center', boxShadow: '0 10px 30px rgba(15,23,42,0.08)' }}>
-          <AlertCircle size={40} color="#ef4444" style={{ marginBottom: 12 }} />
-          <h2 style={{ margin: '0 0 8px', color: '#0f172a' }}>Form Not Found</h2>
-          <p style={{ margin: 0, color: '#64748b', fontSize: 14 }}>{error || 'Please check the link and try again.'}</p>
+      <div style={{ ...pageShellStyle, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div
+          style={{
+            background: '#fff',
+            borderRadius: 12,
+            border: '1px solid #e2e8f0',
+            padding: 28,
+            maxWidth: 400,
+            width: '100%',
+            textAlign: 'center',
+          }}
+        >
+          <AlertCircle size={36} color="#ef4444" style={{ marginBottom: 10 }} />
+          <h2 style={{ margin: '0 0 6px', fontSize: 18, color: '#0f172a' }}>Form Not Found</h2>
+          <p style={{ margin: 0, color: '#64748b', fontSize: 13 }}>{error || 'Please check the link and try again.'}</p>
         </div>
       </div>
     )
@@ -90,56 +129,41 @@ export default function PublicFormPage() {
   const isCollege = formMeta.formType === 'college'
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px 16px',
-      }}
-    >
+    <div style={pageShellStyle}>
       <div
         style={{
-          background: '#fff',
-          borderRadius: 16,
+          background: '#ffffff',
+          borderRadius: 12,
+          border: '1px solid #e2e8f0',
+          maxWidth: 480,
           width: '100%',
-          maxWidth: 540,
+          margin: '0 auto',
+          boxShadow: '0 4px 16px rgba(15, 23, 42, 0.05)',
           overflow: 'hidden',
-          boxShadow: '0 24px 60px rgba(0,0,0,0.28)',
         }}
       >
-        <div
-          style={{
-            background: 'linear-gradient(135deg, #0284c7, #0369a1)',
-            padding: '24px 26px',
-            color: '#fff',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-            {isCollege ? <GraduationCap size={22} /> : <FileText size={22} />}
-            <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', opacity: 0.9 }}>
-              Futureace Healthcare Academy
-            </span>
+        {/* Simple Clean Header */}
+        <div style={{ padding: '20px 22px 16px', borderBottom: '1px solid #f1f5f9' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#0284c7', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+            Futureace Healthcare Academy
           </div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{formMeta.name}</h1>
+          <h1 style={{ margin: '4px 0 0', fontSize: 20, fontWeight: 700, color: '#0f172a' }}>{formMeta.name}</h1>
           {formMeta.description && (
-            <p style={{ margin: '6px 0 0', fontSize: 13, opacity: 0.92, lineHeight: 1.45 }}>{formMeta.description}</p>
+            <p style={{ margin: '6px 0 0', fontSize: 13, color: '#64748b', lineHeight: 1.45 }}>{formMeta.description}</p>
           )}
         </div>
 
-        <div style={{ padding: 26 }}>
+        <div style={{ padding: '20px 22px 24px' }}>
           {!formMeta.active ? (
             <div style={{ textAlign: 'center', padding: '24px 0', color: '#64748b' }}>
-              <AlertCircle size={36} color="#f59e0b" style={{ marginBottom: 10 }} />
-              <div style={{ fontWeight: 700, fontSize: 16, color: '#0f172a' }}>This form is currently closed</div>
-              <div style={{ fontSize: 13, marginTop: 4 }}>Please contact Futureace Healthcare Academy admissions for assistance.</div>
+              <AlertCircle size={34} color="#f59e0b" style={{ marginBottom: 8 }} />
+              <div style={{ fontWeight: 700, fontSize: 15, color: '#0f172a' }}>This form is currently closed</div>
+              <div style={{ fontSize: 13, marginTop: 4 }}>Please contact Futureace Healthcare Academy admissions for help.</div>
             </div>
           ) : submittedMsg ? (
             <div style={{ textAlign: 'center', padding: '24px 0' }}>
-              <CheckCircle2 size={48} color="#16a34a" style={{ marginBottom: 12 }} />
-              <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 800, color: '#0f172a' }}>Application Received!</h2>
+              <CheckCircle2 size={44} color="#16a34a" style={{ marginBottom: 10 }} />
+              <h2 style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700, color: '#0f172a' }}>Application Submitted</h2>
               <p style={{ margin: 0, color: '#475569', fontSize: 14, lineHeight: 1.5 }}>{submittedMsg}</p>
             </div>
           ) : (
@@ -161,66 +185,55 @@ export default function PublicFormPage() {
               )}
 
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                  Full Name *
-                </label>
+                <label style={labelStyle}>Full Name *</label>
                 <input
                   type="text"
                   required
                   value={values.fullName}
                   onChange={e => setValues(p => ({ ...p, fullName: e.target.value }))}
                   placeholder="Enter your full name"
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
+                  style={inputStyle}
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    Phone Number *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={values.phone}
-                    onChange={e => setValues(p => ({ ...p, phone: e.target.value }))}
-                    placeholder="10-digit mobile number"
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    value={values.email}
-                    onChange={e => setValues(p => ({ ...p, email: e.target.value }))}
-                    placeholder="you@example.com"
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
-                  />
-                </div>
+              <div>
+                <label style={labelStyle}>Phone Number *</label>
+                <input
+                  type="tel"
+                  required
+                  value={values.phone}
+                  onChange={e => setValues(p => ({ ...p, phone: e.target.value }))}
+                  placeholder="10-digit mobile number"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div>
+                <label style={labelStyle}>Email</label>
+                <input
+                  type="email"
+                  value={values.email}
+                  onChange={e => setValues(p => ({ ...p, email: e.target.value }))}
+                  placeholder="you@example.com"
+                  style={inputStyle}
+                />
               </div>
 
               {isCollege && (
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+                <>
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                      College Name *
-                    </label>
+                    <label style={labelStyle}>College Name *</label>
                     <input
                       type="text"
                       required
                       value={values.collegeName}
                       onChange={e => setValues(p => ({ ...p, collegeName: e.target.value }))}
                       placeholder="Enter your college / institution"
-                      style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
+                      style={inputStyle}
                     />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                      Age *
-                    </label>
+                    <label style={labelStyle}>Age *</label>
                     <input
                       type="number"
                       required
@@ -229,48 +242,41 @@ export default function PublicFormPage() {
                       value={values.age}
                       onChange={e => setValues(p => ({ ...p, age: e.target.value }))}
                       placeholder="e.g. 21"
-                      style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
+                      style={inputStyle}
                     />
                   </div>
-                </div>
+                </>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    Location / District {isCollege ? '*' : ''}
-                  </label>
-                  <input
-                    type="text"
-                    required={isCollege}
-                    value={values.district}
-                    onChange={e => setValues(p => ({ ...p, district: e.target.value }))}
-                    placeholder="e.g. Ernakulam, Kozhikode"
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                    State
-                  </label>
-                  <input
-                    type="text"
-                    value={values.state}
-                    onChange={e => setValues(p => ({ ...p, state: e.target.value }))}
-                    placeholder="Kerala"
-                    style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
-                  />
-                </div>
+              <div>
+                <label style={labelStyle}>Location / District {isCollege ? '*' : ''}</label>
+                <input
+                  type="text"
+                  required={isCollege}
+                  value={values.district}
+                  onChange={e => setValues(p => ({ ...p, district: e.target.value }))}
+                  placeholder="e.g. Ernakulam, Kozhikode"
+                  style={inputStyle}
+                />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                  Course Interested In
-                </label>
+                <label style={labelStyle}>State</label>
+                <input
+                  type="text"
+                  value={values.state}
+                  onChange={e => setValues(p => ({ ...p, state: e.target.value }))}
+                  placeholder="Kerala"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div>
+                <label style={labelStyle}>Course Interested In</label>
                 <select
                   value={values.courseProgram}
                   onChange={e => setValues(p => ({ ...p, courseProgram: e.target.value }))}
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
+                  style={inputStyle}
                 >
                   {(programs.length > 0
                     ? programs
@@ -284,15 +290,13 @@ export default function PublicFormPage() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
-                  Any Questions / Notes (Optional)
-                </label>
+                <label style={labelStyle}>Any Questions / Notes (Optional)</label>
                 <textarea
                   rows={2}
                   value={values.notes}
                   onChange={e => setValues(p => ({ ...p, notes: e.target.value }))}
                   placeholder="Preferred batch timing or query..."
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14 }}
+                  style={{ ...inputStyle, resize: 'vertical' }}
                 />
               </div>
 
@@ -300,15 +304,15 @@ export default function PublicFormPage() {
                 type="submit"
                 disabled={submitting}
                 style={{
-                  marginTop: 6,
+                  marginTop: 4,
                   width: '100%',
                   padding: '12px 16px',
-                  borderRadius: 10,
+                  borderRadius: 8,
                   border: 'none',
                   background: '#0284c7',
-                  color: '#fff',
+                  color: '#ffffff',
                   fontWeight: 700,
-                  fontSize: 15,
+                  fontSize: 14,
                   cursor: submitting ? 'not-allowed' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -316,7 +320,7 @@ export default function PublicFormPage() {
                   gap: 8,
                 }}
               >
-                <Send size={16} />
+                <Send size={15} />
                 {submitting ? 'Submitting...' : 'Submit Application'}
               </button>
             </form>
@@ -326,4 +330,3 @@ export default function PublicFormPage() {
     </div>
   )
 }
-
