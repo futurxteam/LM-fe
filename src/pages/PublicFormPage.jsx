@@ -41,7 +41,8 @@ export default function PublicFormPage() {
     district: '',
     state: 'Kerala',
     qualification: 'College Student',
-    courseProgram: 'Healthcare Management',
+    courseProgram: '',
+    courseVariant: '',
     notes: '',
   })
 
@@ -54,9 +55,15 @@ export default function PublicFormPage() {
         const res = await api.getPublicFormBySlug(slug)
         if (active && res?.success) {
           setFormMeta(res.form)
-          setPrograms(res.programs || [])
-          if (res.programs?.[0]?.name) {
-            setValues(prev => ({ ...prev, courseProgram: res.programs[0].name }))
+          const loadedProgs = Array.isArray(res.programs) ? res.programs : []
+          setPrograms(loadedProgs)
+          if (loadedProgs[0]?.name) {
+            const firstVars = Array.isArray(loadedProgs[0].variants) ? loadedProgs[0].variants.filter(Boolean) : []
+            setValues(prev => ({
+              ...prev,
+              courseProgram: loadedProgs[0].name,
+              courseVariant: firstVars[0] || '',
+            }))
           }
         }
       } catch (err) {
@@ -275,19 +282,51 @@ export default function PublicFormPage() {
                 <label style={labelStyle}>Course Interested In</label>
                 <select
                   value={values.courseProgram}
-                  onChange={e => setValues(p => ({ ...p, courseProgram: e.target.value }))}
+                  onChange={e => {
+                    const nextProg = e.target.value
+                    const found = programs.find(p => p.name === nextProg)
+                    const nextVars = Array.isArray(found?.variants) ? found.variants.filter(Boolean) : []
+                    setValues(p => ({
+                      ...p,
+                      courseProgram: nextProg,
+                      courseVariant: nextVars[0] || '',
+                    }))
+                  }}
                   style={inputStyle}
                 >
-                  {(programs.length > 0
-                    ? programs
-                    : [{ id: 'hm', name: 'Healthcare Management' }, { id: 'gda', name: 'General Duty Assistant' }]
-                  ).map(p => (
-                    <option key={p.id || p.name} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
+                  {programs.length === 0 ? (
+                    <option value="">No courses available</option>
+                  ) : (
+                    programs.map(p => (
+                      <option key={p.id || p.name} value={p.name}>
+                        {p.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
+
+              {(() => {
+                const selectedProg = programs.find(p => p.name === values.courseProgram)
+                const pubVariants = Array.isArray(selectedProg?.variants) ? selectedProg.variants.filter(Boolean) : []
+                if (pubVariants.length === 0) return null
+                return (
+                  <div>
+                    <label style={labelStyle}>Course Variant</label>
+                    <select
+                      value={values.courseVariant}
+                      onChange={e => setValues(p => ({ ...p, courseVariant: e.target.value }))}
+                      style={inputStyle}
+                    >
+                      {pubVariants.map(v => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )
+              })()}
 
               <div>
                 <label style={labelStyle}>Any Questions / Notes (Optional)</label>

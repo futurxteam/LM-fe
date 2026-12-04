@@ -4,8 +4,6 @@ import { api } from '../api'
 import {
   KERALA_DISTRICTS,
   QUALIFICATIONS,
-  COURSE_PROGRAMS,
-  HEALTHCARE_VARIANTS,
   CUSTOMER_CATEGORIES,
 } from './StudentProfileModal'
 
@@ -27,8 +25,10 @@ export default function ManualLeadModal({
   const [saving, setSaving] = useState(false)
   const [entryMode, setEntryMode] = useState('single') // 'single' | 'excel'
 
-  // Lead Sources (loaded from CRM Meta; never includes 'Manual')
+  // Lead Sources & Dynamic Course Programs (loaded from DB via CRM Meta)
   const [leadSources, setLeadSources] = useState(['College', 'Workshop', 'Instagram', 'Facebook', 'Referral', 'Other'])
+  const [dbPrograms, setDbPrograms] = useState([])
+  const [loadingPrograms, setLoadingPrograms] = useState(true)
   const [leadSource, setLeadSource] = useState('')
   const [sourceDescription, setSourceDescription] = useState('')
   const [collegeName, setCollegeName] = useState('')
@@ -42,12 +42,29 @@ export default function ManualLeadModal({
 
   useEffect(() => {
     let active = true
+    setLoadingPrograms(true)
     api.getCrmMeta().then(res => {
-      if (active && Array.isArray(res?.leadSources) && res.leadSources.length > 0) {
+      if (!active) return
+      if (Array.isArray(res?.leadSources) && res.leadSources.length > 0) {
         const clean = res.leadSources.filter(s => s && !/^manual(\s+entry)?$/i.test(String(s).trim()))
         if (clean.length > 0) setLeadSources(clean)
       }
-    }).catch(() => {})
+      if (Array.isArray(res?.programs)) {
+        const activeProgs = res.programs.filter(p => p && p.active !== false)
+        setDbPrograms(activeProgs)
+        if (activeProgs.length > 0) {
+          setCourseProgram(prev => {
+            const exists = activeProgs.some(p => p.name === prev)
+            const chosen = exists ? activeProgs.find(p => p.name === prev) : activeProgs[0]
+            const vars = Array.isArray(chosen?.variants) ? chosen.variants.filter(Boolean) : []
+            setCourseVariant(vars[0] || '')
+            return chosen.name
+          })
+        }
+      }
+    }).catch(() => {}).finally(() => {
+      if (active) setLoadingPrograms(false)
+    })
     return () => { active = false }
   }, [])
 
@@ -60,8 +77,8 @@ export default function ManualLeadModal({
   const [state, setState] = useState('')
   const [otherState, setOtherState] = useState('')
   const [district, setDistrict] = useState('')
-  const [courseProgram, setCourseProgram] = useState('Healthcare Management')
-  const [courseVariant, setCourseVariant] = useState('Advanced Diploma HM & HA')
+  const [courseProgram, setCourseProgram] = useState('')
+  const [courseVariant, setCourseVariant] = useState('')
   const [customerCategory, setCustomerCategory] = useState('Ongoing Student')
 
   // Assignment options:
@@ -163,13 +180,16 @@ export default function ManualLeadModal({
     return () => clearTimeout(searchTimeoutRef.current)
   }, [referrerSearch, referrerType, hasReferral, selectedReferrer])
 
+  const selectedDbProgram = dbPrograms.find(p => p.name === courseProgram)
+  const availableVariants = Array.isArray(selectedDbProgram?.variants)
+    ? selectedDbProgram.variants.filter(Boolean)
+    : []
+
   const handleProgramChange = newProg => {
     setCourseProgram(newProg)
-    if (newProg !== 'Healthcare Management') {
-      setCourseVariant('')
-    } else {
-      setCourseVariant('Advanced Diploma HM & HA')
-    }
+    const found = dbPrograms.find(p => p.name === newProg)
+    const vars = Array.isArray(found?.variants) ? found.variants.filter(Boolean) : []
+    setCourseVariant(vars[0] || '')
   }
 
   const handleSubmit = async e => {
@@ -213,7 +233,7 @@ export default function ManualLeadModal({
         otherState: state === 'Other' ? otherState.trim() : '',
         district: state === 'Kerala' ? district : state === 'Other' ? district.trim() : '',
         courseProgram,
-        courseVariant: courseProgram === 'Healthcare Management' ? courseVariant : '',
+        courseVariant: availableVariants.length > 0 ? courseVariant : '',
         customerCategory,
         leadSource,
         sourceDescription: leadSource.toLowerCase() === 'other' ? sourceDescription.trim() : '',
@@ -711,8 +731,8 @@ export default function ManualLeadModal({
               </div>
             </div>
 
-            {/* Field: Inquired Course Program & Conditional Course Variant */}
-            <div className="responsive-grid-2" style={{ marginBottom: 14 }}>
+            {/* Field: Inquired Course Program & Dynamic Course Variant from DB */}
+            <div className={availableVariants.length > 0 ? 'responsive-grid-2' : undefined} style={{ marginBottom: 14 }}>
               <div>
                 <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
                   INQUIRED COURSE PROGRAM
@@ -720,26 +740,31 @@ export default function ManualLeadModal({
                 <select
                   value={courseProgram}
                   onChange={e => handleProgramChange(e.target.value)}
+                  disabled={loadingPrograms && dbPrograms.length === 0}
                   style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
                 >
-                  {COURSE_PROGRAMS.map(p => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
+                  {dbPrograms.length === 0 ? (
+                    <option value="">{loadingPrograms ? 'Loading courses...' : 'No active courses configured'}</option>
+                  ) : (
+                    dbPrograms.map(p => (
+                      <option key={p._id || p.id || p.name} value={p.name}>{p.name}</option>
+                    ))
+                  )}
                 </select>
               </div>
 
-              {/* Conditional Course Variant: Only shown for Healthcare Management */}
-              {courseProgram === 'Healthcare Management' && (
+              {/* Dynamic Course Variant: Shown whenever selected DB course has variants */}
+              {availableVariants.length > 0 && (
                 <div>
                   <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#0369a1', marginBottom: 4 }}>
-                    COURSE VARIANT (CONDITIONAL)
+                    COURSE VARIANT ({courseProgram.toUpperCase()})
                   </label>
                   <select
                     value={courseVariant}
                     onChange={e => setCourseVariant(e.target.value)}
                     style={{ width: '100%', padding: '10px 12px', fontSize: 14, borderRadius: 6, border: '1px solid #38bdf8', background: '#f0f9ff' }}
                   >
-                    {HEALTHCARE_VARIANTS.map(v => (
+                    {availableVariants.map(v => (
                       <option key={v} value={v}>{v}</option>
                     ))}
                   </select>

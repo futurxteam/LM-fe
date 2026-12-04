@@ -46,18 +46,6 @@ export const QUALIFICATIONS = [
   'ITI',
 ]
 
-export const COURSE_PROGRAMS = [
-  'Healthcare Management',
-  'GDA',
-  'Geriatric Caregiver',
-]
-
-export const HEALTHCARE_VARIANTS = [
-  'Advanced Diploma HM & HA',
-  'PG Diploma in HM & AI',
-  'PG Diploma in SHM & AI',
-]
-
 export const CUSTOMER_CATEGORIES = [
   'Ongoing Student',
   'Fresh Pass out',
@@ -80,6 +68,7 @@ export default function StudentProfileModal({
   // User requirement: Profile edit section starts OPEN, and collapses after first save
   const [isEditing, setIsEditing] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [dbPrograms, setDbPrograms] = useState([])
 
   // Form states initialized with lead data
   const [fullName, setFullName] = useState(lead.fullName || '')
@@ -90,13 +79,27 @@ export default function StudentProfileModal({
   const [state, setState] = useState(lead.state || '')
   const [otherState, setOtherState] = useState(lead.otherState || '')
   const [district, setDistrict] = useState(lead.district || '')
-  const [courseProgram, setCourseProgram] = useState(lead.courseProgram || 'Healthcare Management')
+  const [courseProgram, setCourseProgram] = useState(lead.courseProgram || '')
   const [courseVariant, setCourseVariant] = useState(lead.courseVariant || '')
   const [customerCategory, setCustomerCategory] = useState(lead.customerCategory || 'Ongoing Student')
   const [status, setStatus] = useState(lead.status || 'Not Contacted')
   const [subStatus, setSubStatus] = useState(lead.subStatus || 'Assigned to Counselor')
   const [assignedRepId, setAssignedRepId] = useState(lead.assignedTo?.repId || '')
   const [droppedReason, setDroppedReason] = useState(lead.droppedReason || '')
+
+  useEffect(() => {
+    let active = true
+    api.getCrmMeta().then(res => {
+      if (active && Array.isArray(res?.programs)) {
+        const activeProgs = res.programs.filter(p => p && p.active !== false)
+        setDbPrograms(activeProgs)
+        if (!lead?.courseProgram && activeProgs.length > 0) {
+          setCourseProgram(prev => prev || activeProgs[0].name)
+        }
+      }
+    }).catch(() => {})
+    return () => { active = false }
+  }, [])
 
   // Reset form when lead changes
   useEffect(() => {
@@ -110,7 +113,7 @@ export default function StudentProfileModal({
       setState(lead.state || '')
       setOtherState(lead.otherState || '')
       setDistrict(lead.district || '')
-      setCourseProgram(lead.courseProgram || 'Healthcare Management')
+      setCourseProgram(lead.courseProgram || '')
       setCourseVariant(lead.courseVariant || '')
       setCustomerCategory(lead.customerCategory || 'Ongoing Student')
       setStatus(lead.status || 'Not Contacted')
@@ -120,12 +123,31 @@ export default function StudentProfileModal({
     }
   }, [lead])
 
-  // Handle program change to clear variant if not Healthcare Management
+  const programOptions = React.useMemo(() => {
+    const names = dbPrograms.map(p => p.name)
+    if (courseProgram && !names.includes(courseProgram)) {
+      return [...names, courseProgram]
+    }
+    return names
+  }, [dbPrograms, courseProgram])
+
+  const selectedDbProgram = dbPrograms.find(p => p.name === courseProgram)
+  const variantOptions = React.useMemo(() => {
+    const vars = Array.isArray(selectedDbProgram?.variants)
+      ? selectedDbProgram.variants.filter(Boolean)
+      : []
+    if (courseVariant && !vars.includes(courseVariant)) {
+      return [...vars, courseVariant]
+    }
+    return vars
+  }, [selectedDbProgram, courseVariant])
+
+  // Handle program change using DB variants
   const handleProgramChange = newProg => {
     setCourseProgram(newProg)
-    if (newProg !== 'Healthcare Management') {
-      setCourseVariant('')
-    }
+    const found = dbPrograms.find(p => p.name === newProg)
+    const vars = Array.isArray(found?.variants) ? found.variants.filter(Boolean) : []
+    setCourseVariant(vars[0] || '')
   }
 
   // Handle save profile
@@ -150,7 +172,7 @@ export default function StudentProfileModal({
         otherState: state === 'Other' ? otherState.trim() : '',
         district: state === 'Kerala' ? district : state === 'Other' ? district.trim() : '',
         courseProgram,
-        courseVariant: courseProgram === 'Healthcare Management' ? courseVariant : '',
+        courseVariant: variantOptions.length > 0 ? courseVariant : '',
         customerCategory,
         status,
         subStatus,
@@ -564,8 +586,8 @@ export default function StudentProfileModal({
                   </div>
                 </div>
 
-                {/* Row 4: Inquired Course Program & Conditional Course Variant */}
-                <div className={courseProgram === 'Healthcare Management' ? 'responsive-grid-2' : undefined} style={{ display: 'grid', gap: 12, marginBottom: 12 }}>
+                {/* Row 4: Inquired Course Program & Dynamic Course Variant from DB */}
+                <div className={variantOptions.length > 0 ? 'responsive-grid-2' : undefined} style={{ display: 'grid', gap: 12, marginBottom: 12 }}>
                   <div>
                     <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
                       INQUIRED COURSE PROGRAM
@@ -575,17 +597,21 @@ export default function StudentProfileModal({
                       onChange={e => handleProgramChange(e.target.value)}
                       style={{ width: '100%', padding: '7px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1', background: '#fff' }}
                     >
-                      {COURSE_PROGRAMS.map(p => (
-                        <option key={p} value={p}>{p}</option>
-                      ))}
+                      {programOptions.length === 0 ? (
+                        <option value="">Loading courses...</option>
+                      ) : (
+                        programOptions.map(p => (
+                          <option key={p} value={p}>{p}</option>
+                        ))
+                      )}
                     </select>
                   </div>
 
-                  {/* Course Variant: ONLY shown for Healthcare Management */}
-                  {courseProgram === 'Healthcare Management' && (
+                  {/* Course Variant: Shown dynamically whenever selected DB course has variants */}
+                  {variantOptions.length > 0 && (
                     <div>
                       <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#0369a1', marginBottom: 4 }}>
-                        COURSE VARIANT (HEALTHCARE MANAGEMENT)
+                        COURSE VARIANT ({(courseProgram || 'PROGRAM').toUpperCase()})
                       </label>
                       <select
                         value={courseVariant}
@@ -593,7 +619,7 @@ export default function StudentProfileModal({
                         style={{ width: '100%', padding: '7px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #38bdf8', background: '#f0f9ff' }}
                       >
                         <option value="">Select Course Variant...</option>
-                        {HEALTHCARE_VARIANTS.map(v => (
+                        {variantOptions.map(v => (
                           <option key={v} value={v}>{v}</option>
                         ))}
                       </select>
