@@ -1046,11 +1046,13 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
       const sourceForms = Array.isArray(formsOverride) ? formsOverride : metaForms
       const activeRepIdSet = new Set(salesReps.map(r => String(r.id || r._id)))
       const cleanedForms = sourceForms.map(f => {
+        const isPool = Boolean(f.routeToPool)
         const rawIds = Array.isArray(f.assignedCounselorIds) ? f.assignedCounselorIds.map(String) : []
         const validIds = Array.from(new Set(rawIds.filter(id => activeRepIdSet.has(id))))
         return {
           ...f,
-          assignedCounselorIds: validIds.length >= salesReps.length ? [] : validIds,
+          routeToPool: isPool,
+          assignedCounselorIds: isPool ? [] : validIds.length >= salesReps.length ? [] : validIds,
         }
       })
       const res = await api.saveSelectedForms(cleanedForms)
@@ -1081,20 +1083,23 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
     return Array.from(new Set(rawIds.filter(id => activeRepIdSet.has(id))))
   }
 
+  const isFormPoolOnly = form => Boolean(form?.routeToPool)
+
   const isFormAllSelected = form => {
-    if (!form) return true
+    if (!form || form.routeToPool) return false
     const ids = getValidAssignedIds(form)
     return ids.length === 0 || (salesReps.length > 0 && ids.length >= salesReps.length)
   }
 
   const isFormCounselorSelected = (form, repId) => {
-    if (!form) return false
+    if (!form || form.routeToPool) return false
     if (isFormAllSelected(form)) return true
     return getValidAssignedIds(form).includes(String(repId))
   }
 
   const getAssignedLabel = form => {
     if (!form) return 'All Counselors (Round-Robin)'
+    if (form.routeToPool) return 'System Pool (No Auto-Assign)'
     const ids = getValidAssignedIds(form)
     if (ids.length === 0 || (salesReps.length > 0 && ids.length >= salesReps.length)) {
       return 'All Counselors (Round-Robin)'
@@ -1108,6 +1113,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
 
   const getFormRoutingSummary = form => {
     if (!form) return ''
+    if (form.routeToPool) {
+      return 'No counselor selected — incoming leads from this form will go directly to the System Pool (New Leads) for manual assignment.'
+    }
     const ids = getValidAssignedIds(form)
     if (ids.length === 0 || (salesReps.length > 0 && ids.length >= salesReps.length)) {
       return 'Incoming leads will rotate capacity-aware between ALL active counselors.'
@@ -1120,16 +1128,34 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   }
 
   const handleToggleAllCounselorsForForm = formId => {
+    const targetForm =
+      (assigningForm && assigningForm.formId === formId ? assigningForm : null) ||
+      metaForms.find(f => f.formId === formId)
+    const nextRouteToPool = isFormAllSelected(targetForm)
     setMetaForms(prev =>
       prev.map(f => {
         if (f.formId !== formId) return f
         return {
           ...f,
+          routeToPool: nextRouteToPool,
           assignedCounselorIds: [],
         }
       })
     )
-    setAssigningForm(prev => (prev ? { ...prev, assignedCounselorIds: [] } : null))
+    setAssigningForm(prev =>
+      prev && prev.formId === formId
+        ? { ...prev, routeToPool: nextRouteToPool, assignedCounselorIds: [] }
+        : prev
+    )
+  }
+
+  const handleSetFormPoolOnly = formId => {
+    setMetaForms(prev =>
+      prev.map(f => (f.formId === formId ? { ...f, routeToPool: true, assignedCounselorIds: [] } : f))
+    )
+    setAssigningForm(prev =>
+      prev && prev.formId === formId ? { ...prev, routeToPool: true, assignedCounselorIds: [] } : prev
+    )
   }
 
   const handleToggleCounselorForForm = (formId, repId) => {
@@ -1138,15 +1164,26 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
       (assigningForm && assigningForm.formId === formId ? assigningForm : null) ||
       metaForms.find(f => f.formId === formId)
     let currentIds = getValidAssignedIds(targetForm)
-    const isCurrentlyAll =
-      currentIds.length === 0 || (salesReps.length > 0 && currentIds.length >= salesReps.length)
+    const isCurrentlyPool = isFormPoolOnly(targetForm)
+    const isCurrentlyAll = isFormAllSelected(targetForm)
+    let nextRouteToPool = false
 
-    if (isCurrentlyAll) {
+    if (isCurrentlyPool) {
       currentIds = [targetRepId]
+    } else if (isCurrentlyAll) {
+      // Unchecking one counselor from "All" keeps all other counselors checked (or switches to pool if only 1 rep)
+      const others = salesReps.map(r => String(r.id || r._id)).filter(id => id !== targetRepId)
+      if (others.length === 0) {
+        currentIds = []
+        nextRouteToPool = true
+      } else {
+        currentIds = others
+      }
     } else if (currentIds.includes(targetRepId)) {
       currentIds = currentIds.filter(id => id !== targetRepId)
       if (currentIds.length === 0) {
-        currentIds = []
+        // Removing the last selected counselor -> route to System Pool (Unassigned)
+        nextRouteToPool = true
       }
     } else {
       currentIds = [...currentIds, targetRepId]
@@ -1157,10 +1194,16 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
 
     const nextAssignedIds = currentIds
     setMetaForms(prev =>
-      prev.map(f => (f.formId === formId ? { ...f, assignedCounselorIds: nextAssignedIds } : f))
+      prev.map(f =>
+        f.formId === formId
+          ? { ...f, routeToPool: nextRouteToPool, assignedCounselorIds: nextAssignedIds }
+          : f
+      )
     )
     setAssigningForm(prev =>
-      prev && prev.formId === formId ? { ...prev, assignedCounselorIds: nextAssignedIds } : prev
+      prev && prev.formId === formId
+        ? { ...prev, routeToPool: nextRouteToPool, assignedCounselorIds: nextAssignedIds }
+        : prev
     )
   }
 
@@ -5608,7 +5651,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                           >
                             <span style={{ fontSize: 11, color: '#475569' }}>
                               Assigned to:{' '}
-                              <strong style={{ color: '#0369a1' }}>
+                              <strong style={{ color: form.routeToPool ? '#7c3aed' : '#0369a1' }}>
                                 {getAssignedLabel(form)}
                               </strong>
                             </span>
@@ -7640,8 +7683,63 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                 </span>
               </div>
 
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 8, textTransform: 'uppercase' }}>
-                Or Select Counselor(s):
+              {/* SYSTEM POOL (NO AUTO-ASSIGNMENT) OPTION */}
+              <div
+                onClick={() => handleSetFormPoolOnly(assigningForm.formId)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '10px 14px',
+                  borderRadius: 8,
+                  background: isFormPoolOnly(assigningForm) ? '#f5f3ff' : '#f8fafc',
+                  border: isFormPoolOnly(assigningForm) ? '1.5px solid #7c3aed' : '1px solid #e2e8f0',
+                  marginBottom: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <input
+                    type="checkbox"
+                    checked={isFormPoolOnly(assigningForm)}
+                    onChange={() => { }}
+                    style={{ width: 16, height: 16, cursor: 'pointer', accentColor: '#7c3aed' }}
+                  />
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: isFormPoolOnly(assigningForm) ? '#5b21b6' : '#0f172a' }}>
+                      None — Send to System Pool (Unassigned)
+                    </div>
+                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                      No auto-assignment; incoming leads go to New Leads Pool for manual allocation
+                    </div>
+                  </div>
+                </div>
+                <span style={{ fontSize: 11, background: '#ede9fe', color: '#6d28d9', padding: '2px 8px', borderRadius: 10, fontWeight: 700 }}>
+                  System Pool
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
+                  Or Select Counselor(s):
+                </div>
+                {!isFormPoolOnly(assigningForm) && (
+                  <button
+                    type="button"
+                    onClick={() => handleSetFormPoolOnly(assigningForm.formId)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#7c3aed',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    Clear All → System Pool
+                  </button>
+                )}
               </div>
 
               {/* LIST OF COUNSELORS */}
