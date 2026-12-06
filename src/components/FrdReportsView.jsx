@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { api } from '../api'
 import { formatINR } from '../constants/leadLifecycle'
+import InfoHint from './InfoHint'
 
 function downloadCsv(filename, headers, rows) {
   const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
@@ -76,9 +77,14 @@ export default function FrdReportsView({
   const statusRows = data?.statusReport || []
 
   const titleMap = {
-    business: 'Business Report — Turnover & Actual Sales Revenue',
-    conversion: 'Lead Conversion Report — Milestone Cohort Ratios',
-    status: 'Lead Status Report — Distribution & Reconciliation (Admin Only)',
+    business: 'Business Report',
+    conversion: 'Lead Conversion Report',
+    status: 'Lead Status Report',
+  }
+  const titleHintMap = {
+    business: 'Tracks Leads Allocated, Lead Conversion %, Aggregate Business (Turnover), Qualified/Converted/Onboarded counts, Sales Revenue (Qualified + Converted + Onboarded), and Admission Revenue (Converted + Onboarded).',
+    conversion: 'Compares allocated lead cohorts with Aggregate, Qualified, Converted, Onboarded, and Business Conversion ratios.',
+    status: 'Distribution of assigned leads across HOT, WARM, COLD, LOST, NON-CONNECT, NON PROSPECT & Other statuses reconciled to 100%.',
   }
 
   return (
@@ -98,8 +104,9 @@ export default function FrdReportsView({
                 <span>All Reports</span>
               </button>
             )}
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0f172a' }}>
-              {titleMap[reportType] || 'Management Report'}
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0f172a', display: 'inline-flex', alignItems: 'center' }}>
+              <span>{titleMap[reportType] || 'Management Report'}</span>
+              <InfoHint text={titleHintMap[reportType]} align="left" />
             </h3>
           </div>
 
@@ -242,39 +249,70 @@ export default function FrdReportsView({
       {/* KPI Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: 12 }}>
         <div className="template-card" style={{ padding: 14, borderTop: '3px solid #1b2b6b' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b' }}>LEADS ALLOCATED</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', display: 'flex', alignItems: 'center' }}>
+            <span>LEADS ALLOCATED</span>
+            <InfoHint text="Total assigned leads in the selected period and filter scope." size={12} align="left" />
+          </div>
           <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{kpi.leadsAllocated || 0}</div>
         </div>
+
         <div className="template-card" style={{ padding: 14, borderTop: '3px solid #0284c7' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#0369a1' }}>AGGREGATE BUSINESS (UNIQUE)</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#0369a1', display: 'flex', alignItems: 'center' }}>
+            <span>LEADS CONVERSION</span>
+            <InfoHint text="Calculation: (Aggregate Business Counts ÷ Leads Allocated Counts) × 100" size={12} />
+          </div>
           <div style={{ fontSize: 24, fontWeight: 800, color: '#0284c7', marginTop: 4 }}>
-            {kpi.aggregateBusinessCount || 0}
-            <span style={{ fontSize: 12, fontWeight: 700, marginLeft: 6, color: '#64748b' }}>
-              ({kpi.aggregateConversionRatio || 0}%)
-            </span>
+            {kpi.aggregateConversionRatio || 0}%
+          </div>
+          <div style={{ fontSize: 10, color: '#64748b' }}>
+            {kpi.aggregateBusinessCount || 0} of {kpi.leadsAllocated || 0} allocated
           </div>
         </div>
+
+        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #4f46e5' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#4338ca', display: 'flex', alignItems: 'center' }}>
+            <span>AGGREGATE BUSINESS</span>
+            <InfoHint text="Unique leads across Qualified + Converted + Onboarded milestones with total Course Fees turnover." size={12} />
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#4f46e5', marginTop: 4 }}>
+            {kpi.aggregateBusinessCount || 0}
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginLeft: 5 }}>leads</span>
+          </div>
+          <div style={{ fontSize: 10, color: '#475569' }}>
+            Turnover: <strong>{formatINR(kpi.aggregateTurnover || 0)}</strong>
+          </div>
+        </div>
+
         <div className="template-card" style={{ padding: 14, borderTop: '3px solid #0e7490' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#0e7490' }}>QUAL / CONV / ONBOARDED</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#0e7490', display: 'flex', alignItems: 'center' }}>
+            <span>QUAL / CONV / ONB</span>
+            <InfoHint text="Lead counts across Qualified Business, Converted Business, and Onboarded Business." size={12} />
+          </div>
           <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 6 }}>
             {kpi.qualifiedCount || 0} / {kpi.convertedCount || 0} / {kpi.onboardedCount || 0}
           </div>
         </div>
+
+        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #10b981' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', display: 'flex', alignItems: 'center' }}>
+            <span>SALES REVENUE</span>
+            <InfoHint text="Counts & collected revenue across Qualified + Converted + Onboarded leads." size={12} />
+          </div>
+          <div style={{ fontSize: 20, fontWeight: 800, color: '#059669', marginTop: 6 }}>{formatINR(kpi.aggregateSalesRevenue || 0)}</div>
+          <div style={{ fontSize: 10, color: '#64748b' }}>
+            {kpi.aggregateBusinessCount || 0} leads • Pending: {formatINR(kpi.pendingBalance || 0)}
+          </div>
+        </div>
+
         <div className="template-card" style={{ padding: 14, borderTop: '3px solid #059669', background: '#f0fdf4' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#047857' }}>ADMISSION REVENUE (CONV + ONB)</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', display: 'flex', alignItems: 'center' }}>
+            <span>ADMISSION REVENUE</span>
+            <InfoHint text="Counts & collected revenue across Converted + Onboarded admissions." size={12} color="#047857" align="right" />
+          </div>
           <div style={{ fontSize: 20, fontWeight: 800, color: '#059669', marginTop: 6 }}>{formatINR(kpi.admissionRevenue || 0)}</div>
           <div style={{ fontSize: 10, color: '#475569' }}>
             {kpi.admissionCount || 0} adm. • Fees: {formatINR(kpi.admissionTurnover || 0)}
           </div>
-        </div>
-        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #4f46e5' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#4338ca' }}>BUSINESS TURNOVER (FEES)</div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 6 }}>{formatINR(kpi.aggregateTurnover || 0)}</div>
-        </div>
-        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #10b981' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#047857' }}>SALES REVENUE (COLLECTED)</div>
-          <div style={{ fontSize: 20, fontWeight: 800, color: '#059669', marginTop: 6 }}>{formatINR(kpi.aggregateSalesRevenue || 0)}</div>
-          <div style={{ fontSize: 10, color: '#64748b' }}>Pending: {formatINR(kpi.pendingBalance || 0)}</div>
         </div>
       </div>
 
@@ -298,7 +336,8 @@ export default function FrdReportsView({
           <div className="template-card-header">
             <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <IndianRupee size={15} />
-              <span>7.1 Business Report (Unique Leads — Zero Double Counting)</span>
+              <span>7.1 Business Report</span>
+              <InfoHint text="Unique leads across Qualified, Converted, and Onboarded milestones with zero double counting." align="left" />
             </h3>
             <button
               type="button"
@@ -308,20 +347,18 @@ export default function FrdReportsView({
                 downloadCsv(
                   `business-report-${new Date().toISOString().slice(0, 10)}.csv`,
                   [
-                    'User Name', 'Leads Allocated',
+                    'User Name', 'Leads Allocated', 'Conversion Ratio %',
                     'Aggregate Count', 'Aggregate Turnover', 'Aggregate Sales Revenue',
                     'Qualified Count', 'Qualified Turnover', 'Qualified Revenue',
                     'Converted Count', 'Converted Turnover', 'Converted Revenue',
                     'Onboarded Count', 'Onboarded Turnover', 'Onboarded Revenue',
-                    'Admission Count (Conv + Onb)', 'Admission Turnover (Fees)', 'Admission Revenue (Paid)',
                   ],
                   businessRows.map(r => [
-                    r.userName, r.leadsAllocated,
+                    r.userName, r.leadsAllocated, `${r.conversionRatio ?? 0}%`,
                     r.aggregateCount, r.aggregateTurnover, r.aggregateSalesRevenue,
                     r.qualifiedCount, r.qualifiedTurnover, r.qualifiedSalesRevenue,
                     r.convertedCount, r.convertedTurnover, r.convertedSalesRevenue,
                     r.onboardedCount, r.onboardedTurnover, r.onboardedSalesRevenue,
-                    r.admissionCount || 0, r.admissionTurnover || 0, r.admissionSalesRevenue || 0,
                   ])
                 )
               }
@@ -336,11 +373,17 @@ export default function FrdReportsView({
                   <tr>
                     <th>User Name</th>
                     <th>Leads Allocated</th>
-                    <th>Aggregate Business (Unique)</th>
+                    <th>
+                      Conversion Ratio
+                      <InfoHint text="Calculation: (Aggregate Business Counts ÷ Leads Allocated Counts) × 100" size={12} />
+                    </th>
+                    <th>
+                      Aggregate Business
+                      <InfoHint text="Unique leads across Qualified + Converted + Onboarded with Turnover & Revenue." size={12} />
+                    </th>
                     <th>Qualified Business</th>
                     <th>Converted Business</th>
                     <th>Onboarded Business</th>
-                    <th style={{ color: '#047857' }}>Admission Revenue (Conv + Onb)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -359,6 +402,9 @@ export default function FrdReportsView({
                           <div style={{ fontSize: 11, color: '#64748b' }}>{r.title}</div>
                         </td>
                         <td style={{ fontWeight: 700, fontSize: 13 }}>{r.leadsAllocated}</td>
+                        <td style={{ fontWeight: 800, fontSize: 13, color: '#0284c7' }}>
+                          {r.conversionRatio ?? 0}%
+                        </td>
                         <td style={{ fontSize: 12 }}>
                           <div><strong>{r.aggregateCount}</strong> unique lead(s)</div>
                           <div>Turnover: <strong>{formatINR(r.aggregateTurnover)}</strong></div>
@@ -379,11 +425,6 @@ export default function FrdReportsView({
                           <div>Fees: {formatINR(r.onboardedTurnover)}</div>
                           <div style={{ color: '#059669' }}>Paid: {formatINR(r.onboardedSalesRevenue)}</div>
                         </td>
-                        <td style={{ fontSize: 12, background: '#f0fdf4' }}>
-                          <div style={{ fontWeight: 800, color: '#059669' }}>{formatINR(r.admissionSalesRevenue || 0)}</div>
-                          <div><strong>{r.admissionCount || 0}</strong> lead(s)</div>
-                          <div style={{ color: '#475569' }}>Fees: {formatINR(r.admissionTurnover || 0)}</div>
-                        </td>
                       </tr>
                     ))
                   )}
@@ -397,7 +438,8 @@ export default function FrdReportsView({
           <div className="template-card-header">
             <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <TrendingUp size={15} />
-              <span>7.2 Lead Conversion Report (Consistent Assigned Cohort Denominator)</span>
+              <span>7.2 Lead Conversion Report</span>
+              <InfoHint text="Uses consistent assigned lead cohort denominator for Lead Conversion and Aggregate Business denominator for Business Conversion." align="left" />
             </h3>
             <button
               type="button"
@@ -406,10 +448,11 @@ export default function FrdReportsView({
               onClick={() =>
                 downloadCsv(
                   `lead-conversion-report-${new Date().toISOString().slice(0, 10)}.csv`,
-                  ['User', 'Leads Allocated', 'Aggregate Count', 'Aggregate %', 'Qualified Count', 'Qualified %', 'Converted Count', 'Converted %', 'Onboarded Count', 'Onboarded %'],
+                  ['User', 'Leads Allocated', 'Aggregate Count', 'Lead Conversion %', 'Business Conversion %', 'Qualified Count', 'Qualified %', 'Converted Count', 'Converted %', 'Onboarded Count', 'Onboarded %'],
                   conversionRows.map(r => [
                     r.userName, r.leadsAllocated,
                     r.aggregateCount, `${r.aggregateRatio}%`,
+                    `${r.businessConversionRatio ?? 0}%`,
                     r.qualifiedCount, `${r.qualifiedRatio}%`,
                     r.convertedCount, `${r.convertedRatio}%`,
                     r.onboardedCount, `${r.onboardedRatio}%`,
@@ -426,16 +469,23 @@ export default function FrdReportsView({
                 <thead>
                   <tr>
                     <th>User</th>
-                    <th>Leads Allocated (Cohort)</th>
-                    <th>Aggregate Business (Count &amp; %)</th>
-                    <th>Qualified (Count &amp; %)</th>
-                    <th>Converted (Count &amp; %)</th>
-                    <th>Onboarded (Count &amp; %)</th>
+                    <th>Leads Allocated</th>
+                    <th>
+                      Lead Conversion
+                      <InfoHint text="Calculation: (Aggregate Business Counts ÷ Leads Allocated Counts) × 100" size={12} />
+                    </th>
+                    <th>
+                      Business Conversion
+                      <InfoHint text="Calculation: (Onboarded Counts ÷ Aggregate Business Counts) × 100" size={12} />
+                    </th>
+                    <th>Qualified</th>
+                    <th>Converted</th>
+                    <th>Onboarded</th>
                   </tr>
                 </thead>
                 <tbody>
                   {conversionRows.length === 0 ? (
-                    <tr><td colSpan={6} style={{ textAlign: 'center', padding: 28, color: '#64748b' }}>No conversion records for this period.</td></tr>
+                    <tr><td colSpan={7} style={{ textAlign: 'center', padding: 28, color: '#64748b' }}>No conversion records for this period.</td></tr>
                   ) : (
                     conversionRows.map(r => (
                       <tr key={r.userId}>
@@ -452,6 +502,10 @@ export default function FrdReportsView({
                         <td>
                           <strong style={{ color: '#1b2b6b' }}>{r.aggregateCount}</strong>{' '}
                           <span style={{ fontSize: 11, color: '#0369a1', fontWeight: 700 }}>({r.aggregateRatio}%)</span>
+                        </td>
+                        <td>
+                          <strong style={{ color: '#0e7490' }}>{r.businessConversionRatio ?? 0}%</strong>{' '}
+                          <span style={{ fontSize: 11, color: '#64748b' }}>({r.onboardedCount}/{r.aggregateCount})</span>
                         </td>
                         <td>
                           <strong>{r.qualifiedCount}</strong>{' '}
@@ -479,7 +533,8 @@ export default function FrdReportsView({
           <div className="template-card-header">
             <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <BarChart3 size={15} />
-              <span>7.3 Lead Status Report (Count &amp; % of Allocated Cohort — Reconciled to 100%)</span>
+              <span>7.3 Lead Status Report</span>
+              <InfoHint text="Count and % of allocated lead cohort reconciled to 100% across all lead statuses." align="left" />
             </h3>
             <button
               type="button"

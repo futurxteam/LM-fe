@@ -89,6 +89,7 @@ import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
 import AdmissionRevenueReportView from '../components/AdmissionRevenueReportView'
+import InfoHint from '../components/InfoHint'
 import { getStatusBadgeStyle, getHeatBadgeStyle, LEAD_STATUSES, formatINR } from '../constants/leadLifecycle'
 
 export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
@@ -1669,21 +1670,32 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
     }
   }
 
-  // Dials definition for Overview tab
+  // Overview Dashboard metrics
   const totalCount = stats?.totalLeads || 0
   const poolCount = stats?.poolCount || poolLeads.length || 0
   const assignedCount = stats?.assignedCount || 0
   const contactedCount = stats?.contactedCount || 0
-  const notContactedCount = stats?.notContactedCount || 0
-  const enrolledCount = stats?.enrolledCount || 0
+  const nonConnectCount = stats?.nonConnectCount || 0
+  const nonProspectCount = stats?.nonProspectCount || 0
+  const hotCount = stats?.hotCount || 0
+  const warmCount = stats?.warmCount || 0
+  const coldCount = stats?.coldCount || 0
+  const aggregateBusinessCount = stats?.aggregateBusinessCount || 0
+  const leadConversionRate = stats?.leadConversionRate || 0
+  const businessConversionRate = stats?.businessConversionRate || 0
+  const onboardedCount = stats?.onboardedCount || 0
+  const salesRevenueCount = stats?.salesRevenueCount ?? aggregateBusinessCount
+  const salesRevenue = stats?.salesRevenue || 0
+  const businessTurnover = stats?.businessTurnover || 0
+  const admissionCount = stats?.admissionCount || 0
+  const admissionTurnover = stats?.admissionTurnover || 0
+  const admissionRevenue = stats?.admissionRevenue || 0
 
-  const gaugeMetrics = [
-    { label: 'Unassigned Pool', subtext: `${poolCount} Leads Waiting`, percent: totalCount > 0 ? Math.round((poolCount / totalCount) * 100) : 0, color: '#8b5cf6' },
-    { label: 'Assigned Leads', subtext: `${assignedCount} Distributed`, percent: totalCount > 0 ? Math.round((assignedCount / totalCount) * 100) : 0, color: '#00b4d8' },
-    { label: 'Contacted Rate', subtext: `${contactedCount} Connected`, percent: stats?.contactRate || 0, color: '#10b981' },
-    { label: 'Not Contacted', subtext: `${notContactedCount} Pending Calls`, percent: assignedCount > 0 ? Math.round((notContactedCount / assignedCount) * 100) : 0, color: '#f59e0b' },
-    { label: 'Enrolled / Won', subtext: `${enrolledCount} Conversions`, percent: stats?.conversionRate || 0, color: '#059669' },
-  ]
+  const openLeadFilterView = nextFilter => {
+    setStatusFilter(nextFilter)
+    setPage(1)
+    setActiveTab('all-leads')
+  }
 
   return (
     <div className="app-container">
@@ -1983,113 +1995,257 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                   </div>
                 )}
 
-                {/* LIVE INGESTION & CONVERSION PIPELINE (Only on Dashboard Overview!) */}
-                <div className="template-card" style={{ marginBottom: 20 }}>
-                  <div className="template-card-header">
-                    <h3>Live Ingestion & Conversion Pipeline</h3>
-                    <span className="header-badge">{totalCount} Total Extracted Leads</span>
-                  </div>
-                  <div className="template-card-body">
-                    <div className="dial-grid">
-                      {gaugeMetrics.map((gauge, idx) => {
-                        const radius = 38
-                        const circumference = 2 * Math.PI * radius
-                        const offset = circumference - (gauge.percent / 100) * circumference
-                        return (
-                          <div key={idx} className="dial-item">
-                            <div className="dial-circle-wrapper">
-                              <svg className="dial-circle-svg" viewBox="0 0 96 96">
-                                <circle className="dial-circle-bg" cx="48" cy="48" r={radius} />
-                                <circle
-                                  className="dial-circle-fill"
-                                  cx="48"
-                                  cy="48"
-                                  r={radius}
-                                  stroke={gauge.color}
-                                  strokeWidth="8"
-                                  strokeDasharray={circumference}
-                                  strokeDashoffset={offset}
-                                />
-                              </svg>
-                              <div className="dial-circle-text">{gauge.percent}%</div>
-                            </div>
-                            <div className="dial-label">{gauge.label}</div>
-                            <div className="dial-subtext">{gauge.subtext}</div>
-                          </div>
-                        )
-                      })}
+                {/* SECTION 1: MY LEAD DASHBOARD */}
+                <div style={{ marginBottom: 22 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                        My Lead Dashboard
+                      </h3>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 99 }}>
+                        Click any card to view extended report
+                      </span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/reports/status')}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#0284c7',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        padding: 0,
+                      }}
+                    >
+                      Lead Status Report <ArrowRight size={13} />
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                    {[
+                      {
+                        title: 'New Leads',
+                        value: poolCount,
+                        color: '#7c3aed',
+                        sub: 'Waiting for counselor assignment',
+                        info: 'Unassigned incoming leads currently in the Lead Pool awaiting allocation.',
+                        onClick: () => setActiveTab('pool'),
+                      },
+                      {
+                        title: 'Leads Assigned',
+                        value: assignedCount,
+                        color: '#0284c7',
+                        sub: `Distributed across ${salesReps.length} counselors`,
+                        info: 'Total leads assigned to admissions counselors.',
+                        onClick: () => openLeadFilterView('All'),
+                      },
+                      {
+                        title: 'Connected Leads',
+                        value: contactedCount,
+                        color: '#10b981',
+                        sub: `${stats?.contactRate || 0}% overall contact rate`,
+                        info: 'Assigned leads successfully connected / contacted by counselors.',
+                        onClick: () => openLeadFilterView('Contacted'),
+                      },
+                      {
+                        title: 'Non-Connected',
+                        value: nonConnectCount,
+                        color: '#f59e0b',
+                        sub: 'Ringing, busy, or unreachable',
+                        info: 'Assigned leads currently in NON-CONNECT status.',
+                        onClick: () => openLeadFilterView('NON-CONNECT'),
+                      },
+                      {
+                        title: 'Non Prospect',
+                        value: nonProspectCount,
+                        color: '#64748b',
+                        sub: 'Not eligible or wrong domain',
+                        info: 'Leads marked NON PROSPECT (end of cycle).',
+                        onClick: () => openLeadFilterView('NON PROSPECT'),
+                      },
+                      {
+                        title: 'Hot',
+                        value: hotCount,
+                        color: '#dc2626',
+                        sub: 'High-intent admission prospects',
+                        info: 'Assigned leads currently classified in HOT status.',
+                        onClick: () => openLeadFilterView('HOT'),
+                      },
+                      {
+                        title: 'Warm',
+                        value: warmCount,
+                        color: '#ea580c',
+                        sub: 'Moderate interest / follow-up',
+                        info: 'Assigned leads currently classified in WARM status.',
+                        onClick: () => openLeadFilterView('WARM'),
+                      },
+                      {
+                        title: 'Cold',
+                        value: coldCount,
+                        color: '#2563eb',
+                        sub: 'Low urgency / future intake',
+                        info: 'Assigned leads currently classified in COLD status.',
+                        onClick: () => openLeadFilterView('COLD'),
+                      },
+                    ].map(card => (
+                      <div
+                        key={card.title}
+                        className="stage-stat-card"
+                        style={{ borderLeft: `4px solid ${card.color}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                        onClick={card.onClick}
+                      >
+                        <div>
+                          <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                            <span>{card.title}</span>
+                            <InfoHint text={card.info} />
+                          </div>
+                          <div className="stage-stat-value" style={{ color: card.color }}>{card.value}</div>
+                        </div>
+                        <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                          <span>{card.sub}</span>
+                          <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* Quick Actions & Navigation Cards */}
-                <div className="stage-report-grid">
-                  <div
-                    className="stage-stat-card"
-                    style={{ borderLeft: '4px solid #8b5cf6', cursor: 'pointer' }}
-                    onClick={() => setActiveTab('pool')}
-                  >
-                    <div className="stage-stat-title">Unassigned Lead Pool</div>
-                    <div className="stage-stat-value">{poolCount}</div>
-                    <div className="stage-stat-sub">
-                      Leads waiting for counselor assignment → Click to Allocate
+                {/* SECTION 2: MY BUSINESS DASHBOARD */}
+                <div style={{ marginBottom: 22 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                        My Business Dashboard
+                      </h3>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: '#047857', background: '#ecfdf5', padding: '2px 8px', borderRadius: 99 }}>
+                        Click any card for full financial & conversion report
+                      </span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/reports/business')}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#059669',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        padding: 0,
+                      }}
+                    >
+                      Open Business Report <ArrowRight size={13} />
+                    </button>
                   </div>
 
-                  <div
-                    className="stage-stat-card"
-                    style={{ borderLeft: '4px solid #10b981', cursor: 'pointer' }}
-                    onClick={() => {
-                      setActiveTab('all-leads')
-                      setStatusFilter('Contacted')
-                    }}
-                  >
-                    <div className="stage-stat-title">Contacted Prospects</div>
-                    <div className="stage-stat-value" style={{ color: '#10b981' }}>{contactedCount}</div>
-                    <div className="stage-stat-sub">
-                      {stats?.contactRate || 0}% overall contact rate across team
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                    <div
+                      className="stage-stat-card"
+                      style={{ borderLeft: '4px solid #4f46e5', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                      onClick={() => navigate('/reports/business')}
+                    >
+                      <div>
+                        <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                          <span>Aggregate Business</span>
+                          <InfoHint text="Unique leads across Qualified + Converted + Onboarded milestones along with total Business Turnover (Course Fees)." />
+                        </div>
+                        <div className="stage-stat-value" style={{ color: '#4f46e5', fontSize: 22 }}>
+                          {aggregateBusinessCount}
+                          <span style={{ fontSize: 13, fontWeight: 700, color: '#475569', marginLeft: 6 }}>leads</span>
+                        </div>
+                      </div>
+                      <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                        <span>Turnover: <strong>{formatINR(businessTurnover)}</strong></span>
+                        <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                      </div>
                     </div>
-                  </div>
 
-                  <div
-                    className="stage-stat-card"
-                    style={{ borderLeft: '4px solid #0284c7', cursor: 'pointer' }}
-                    onClick={() => navigate('/reports/stage')}
-                  >
-                    <div className="stage-stat-title">Active Outreach Stage</div>
-                    <div className="stage-stat-value" style={{ color: '#0284c7' }}>
-                      {assignedCount}
+                    <div
+                      className="stage-stat-card"
+                      style={{ borderLeft: '4px solid #0284c7', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                      onClick={() => navigate('/reports/conversion')}
+                    >
+                      <div>
+                        <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                          <span>Lead Conversion</span>
+                          <InfoHint text="Calculation: (Aggregate Business Counts ÷ Leads Assigned Counts) × 100" />
+                        </div>
+                        <div className="stage-stat-value" style={{ color: '#0284c7', fontSize: 24 }}>
+                          {leadConversionRate}%
+                        </div>
+                      </div>
+                      <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                        <span><strong>{aggregateBusinessCount}</strong> business / <strong>{assignedCount}</strong> assigned</span>
+                        <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                      </div>
                     </div>
-                    <div className="stage-stat-sub">
-                      Distributed across {salesReps.length} admissions counselors
-                    </div>
-                  </div>
 
-                  <div
-                    className="stage-stat-card"
-                    style={{ borderLeft: '4px solid #059669', cursor: 'pointer' }}
-                    onClick={() => navigate('/reports/business')}
-                  >
-                    <div className="stage-stat-title">Qual / Conv / Onboarded</div>
-                    <div className="stage-stat-value" style={{ color: '#059669', fontSize: 22 }}>
-                      {stats?.qualifiedCount || 0} / {stats?.convertedCount || 0} / {stats?.onboardedCount || 0}
+                    <div
+                      className="stage-stat-card"
+                      style={{ borderLeft: '4px solid #0e7490', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                      onClick={() => navigate('/reports/conversion')}
+                    >
+                      <div>
+                        <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                          <span>Business Conversion</span>
+                          <InfoHint text="Calculation: (Onboarded Counts ÷ Aggregate Business Counts) × 100" />
+                        </div>
+                        <div className="stage-stat-value" style={{ color: '#0e7490', fontSize: 24 }}>
+                          {businessConversionRate}%
+                        </div>
+                      </div>
+                      <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                        <span><strong>{onboardedCount}</strong> onboarded / <strong>{aggregateBusinessCount}</strong> business</span>
+                        <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                      </div>
                     </div>
-                    <div className="stage-stat-sub">
-                      Turnover: <strong>{formatINR(stats?.businessTurnover || 0)}</strong> • Collected: <strong style={{ color: '#059669' }}>{formatINR(stats?.salesRevenue || 0)}</strong>
-                    </div>
-                  </div>
 
-                  <div
-                    className="stage-stat-card"
-                    style={{ borderLeft: '4px solid #16a34a', cursor: 'pointer', background: '#f0fdf4' }}
-                    onClick={() => navigate('/reports/admission-revenue')}
-                  >
-                    <div className="stage-stat-title" style={{ color: '#047857' }}>Admission Revenue (Conv + Onb)</div>
-                    <div className="stage-stat-value" style={{ color: '#059669', fontSize: 22 }}>
-                      {formatINR(stats?.admissionRevenue || 0)}
+                    <div
+                      className="stage-stat-card"
+                      style={{ borderLeft: '4px solid #10b981', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                      onClick={() => navigate('/reports/finance')}
+                    >
+                      <div>
+                        <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                          <span>Sales Revenue</span>
+                          <InfoHint text="Calculation: Total Counts & Collected Revenue from Qualified + Converted + Onboarded leads." />
+                        </div>
+                        <div className="stage-stat-value" style={{ color: '#059669', fontSize: 22 }}>
+                          {formatINR(salesRevenue)}
+                        </div>
+                      </div>
+                      <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                        <span><strong>{salesRevenueCount}</strong> leads • Turnover: <strong>{formatINR(businessTurnover)}</strong></span>
+                        <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                      </div>
                     </div>
-                    <div className="stage-stat-sub">
-                      <strong>{stats?.admissionCount || 0}</strong> admissions • Fees: <strong>{formatINR(stats?.admissionTurnover || 0)}</strong>
+
+                    <div
+                      className="stage-stat-card"
+                      style={{ borderLeft: '4px solid #16a34a', cursor: 'pointer', background: '#f0fdf4', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                      onClick={() => navigate('/reports/admission-revenue')}
+                    >
+                      <div>
+                        <div className="stage-stat-title" style={{ color: '#047857', display: 'flex', alignItems: 'center' }}>
+                          <span>Admission Revenue</span>
+                          <InfoHint text="Calculation: Total Counts & Collected Revenue from Converted + Onboarded admissions." color="#047857" align="right" />
+                        </div>
+                        <div className="stage-stat-value" style={{ color: '#059669', fontSize: 22 }}>
+                          {formatINR(admissionRevenue)}
+                        </div>
+                      </div>
+                      <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                        <span><strong>{admissionCount}</strong> admissions • Fees: <strong>{formatINR(admissionTurnover)}</strong></span>
+                        <ArrowRight size={12} style={{ color: '#047857', flexShrink: 0 }} />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2115,7 +2271,10 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                           <th>Active (Total)</th>
                           <th>Contacted</th>
                           <th>Contact Rate %</th>
-                          <th style={{ color: '#047857' }}>Admission Revenue (Conv + Onb)</th>
+                          <th style={{ color: '#047857' }}>
+                            Admission Revenue
+                            <InfoHint text="Collected revenue & fees from Converted + Onboarded admissions." color="#047857" align="right" />
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2659,7 +2818,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   {/* Status Badges Filter */}
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {['All', 'NEW LEAD', 'HOT', 'WARM', 'COLD', 'NON-CONNECT', 'NON PROSPECT', 'LOST', 'QUALIFIED BUSINESS', 'CONVERTED BUSINESS', 'ONBOARDED BUSINESS'].map(st => (
+                    {['All', 'Contacted', 'NEW LEAD', 'HOT', 'WARM', 'COLD', 'NON-CONNECT', 'NON PROSPECT', 'LOST', 'QUALIFIED BUSINESS', 'CONVERTED BUSINESS', 'ONBOARDED BUSINESS'].map(st => (
                       <button
                         key={st}
                         onClick={() => {
@@ -2677,7 +2836,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                           color: statusFilter === st ? '#ffffff' : '#475569',
                         }}
                       >
-                        {st}
+                        {st === 'Contacted' ? 'Connected' : st}
                       </button>
                     ))}
                   </div>

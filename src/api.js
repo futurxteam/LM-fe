@@ -1,5 +1,5 @@
 // API Service Handler for Backend Communication (Pure Real Backend - No Mocks)
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://lm-be-yx0a.onrender.com/api'
+const BASE_URL = 'http://localhost:5000/api'
 
 // Helper for HTTP requests with automatic token attachment
 async function request(endpoint, options = {}) {
@@ -205,6 +205,12 @@ export const api = {
   // Analytics & Dashboard Stats Handlers
   getStats: async () => {
     return await request('/stats', {
+      method: 'GET',
+    })
+  },
+
+  getMyActionSummary: async (scope = 'self') => {
+    return await request(`/stats/my-action-summary?scope=${encodeURIComponent(scope)}`, {
       method: 'GET',
     })
   },
@@ -621,6 +627,13 @@ export const api = {
 
   getPublicFormLinkLeads: async id => {
     return await request(`/public-forms/${id}/leads`, { method: 'GET' })
+  },
+
+  assignPublicFormLeads: async (id, payload) => {
+    return await request(`/public-forms/${id}/assign-leads`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
   },
 
   getPublicFormBySlug: async slug => {

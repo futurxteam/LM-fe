@@ -58,7 +58,8 @@ import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
 import AdmissionRevenueReportView from '../components/AdmissionRevenueReportView'
-import { getSalesDisplayStatus } from '../constants/leadLifecycle'
+import InfoHint from '../components/InfoHint'
+import { getSalesDisplayStatus, formatINR } from '../constants/leadLifecycle'
 
 export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
   const location = useLocation()
@@ -98,6 +99,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [leads, setLeads] = useState([])
   const [stats, setStats] = useState(null)
+  const [actionSummary, setActionSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
@@ -183,9 +185,10 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
         ? api.getLeads({ ...commonParams, role: 'sales' })
         : api.getLeads({ ...commonParams, repId: user?.id || user?._id || 'sales_01' })
 
-      const [leadsData, statsData] = await Promise.all([
+      const [leadsData, statsData, summaryData] = await Promise.all([
         leadsPromise,
         api.getStats(),
+        api.getMyActionSummary(isTeamView ? 'team' : 'self').catch(() => null),
       ])
 
       const list = Array.isArray(leadsData) ? leadsData : (leadsData?.leads || [])
@@ -208,6 +211,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
       setTotalLeadsCount(Array.isArray(leadsData) ? list.length : (leadsData?.total ?? list.length))
       setTotalPages(Array.isArray(leadsData) ? 1 : (leadsData?.totalPages || 1))
       setStats(statsData)
+      if (summaryData?.success) setActionSummary(summaryData)
     } catch (err) {
       if (!silent) {
         console.error('Error fetching sales data:', err)
@@ -352,18 +356,13 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
   // Leads are already filtered & paginated on backend
   const filteredLeads = leads
 
-  // Circular gauge definition
-  const contactedCount = leads.filter(l => l.status === 'Contacted').length
-  const notContactedCount = leads.filter(l => l.status === 'Not Contacted').length
-  const enrolledCount = leads.filter(l => (l.subStatus || '').toLowerCase().includes('enrolled')).length
-  const contactRate = leads.length ? Math.round((contactedCount / leads.length) * 100) : 0
-
-  const salesGauges = [
-    { label: 'Assigned Leads', subtext: `${leads.length} in Queue`, percent: 100, color: '#1b2b6b' },
-    { label: 'Contact Rate', subtext: `${contactedCount} Connected`, percent: contactRate, color: '#10b981' },
-    { label: 'Pending Calls', subtext: `${notContactedCount} Waiting`, percent: leads.length ? Math.round((notContactedCount / leads.length) * 100) : 0, color: '#f59e0b' },
-    { label: 'Enrolled Deals', subtext: `${enrolledCount} Conversions`, percent: leads.length ? Math.round((enrolledCount / leads.length) * 100) : 0, color: '#059669' },
-  ]
+  const pendingCallsCount = actionSummary?.pendingCallsCount ?? leads.filter(l => l.status === 'Not Contacted').length
+  const todayFollowupsCount = actionSummary?.todayFollowupsCount ?? 0
+  const overdueFollowupsCount = actionSummary?.overdueFollowupsCount ?? 0
+  const nonConnectCount = actionSummary?.nonConnectCount ?? 0
+  const monthlyBusinessCount = actionSummary?.monthlyBusinessCount ?? 0
+  const monthlySalesRevenue = actionSummary?.monthlySalesRevenue ?? 0
+  const monthlyAdmissionRevenue = actionSummary?.monthlyAdmissionRevenue ?? 0
 
   return (
     <div className="app-container">
@@ -701,10 +700,10 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                   showNotify={showNotify}
                 />
               </div>
-            ) : salesReportSlug === 'admission-revenue' ? (
+            ) : salesReportSlug === 'admission-revenue' && (user?.isGroupManager || user?.role === 'manager') ? (
               <AdmissionRevenueReportView
                 isAdmin={false}
-                isManager={Boolean(user?.isGroupManager || user?.role === 'manager')}
+                isManager={true}
                 onBack={() => navigate('/reports')}
                 showNotify={showNotify}
               />
@@ -760,7 +759,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                 showNotify={showNotify}
               />
             ) : ['business', 'conversion', 'status'].includes(salesReportSlug) &&
-              (salesReportSlug !== 'status' || user?.isGroupManager || user?.role === 'manager') ? (
+              (salesReportSlug === 'business' || user?.isGroupManager || user?.role === 'manager') ? (
               <FrdReportsView
                 reportType={salesReportSlug}
                 isAdmin={Boolean(user?.isGroupManager || user?.role === 'manager')}
@@ -946,26 +945,10 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                         {
                           slug: 'business',
                           title: 'My Business Report',
-                          desc: 'Track your Leads Allocated, Unique Aggregate Business Count, Course Fees (Turnover), Actual Paid Revenue, and Qualified / Converted / Onboarded splits.',
+                          desc: 'Track your Leads Allocated, Lead Conversion, Aggregate Business, Sales Revenue, Admission Revenue, and Qualified / Converted / Onboarded splits.',
                           color: '#059669',
                           bg: '#ecfdf5',
                           Icon: IndianRupee,
-                        },
-                        {
-                          slug: 'admission-revenue',
-                          title: 'My Admission Revenue Report',
-                          desc: 'Track your Admission Revenue (Converted + Onboarded) with course fees, collected payments, pending balances, and monthly trend.',
-                          color: '#047857',
-                          bg: '#f0fdf4',
-                          Icon: IndianRupee,
-                        },
-                        {
-                          slug: 'conversion',
-                          title: 'My Lead Conversion Report',
-                          desc: 'View your monthly and till-date conversion ratios across Aggregate, Qualified, Converted, and Onboarded Business milestones.',
-                          color: '#0284c7',
-                          bg: '#f0f9ff',
-                          Icon: TrendingUp,
                         },
                         {
                           slug: 'referrals',
@@ -1124,41 +1107,134 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                 </div>
               )}
 
-              {/* Top Dials */}
-              <div className="template-card" style={{ marginBottom: 20 }}>
-                <div className="template-card-header">
-                  <h3>My Calling & Conversion Pipeline</h3>
-                  <span className="header-badge">{contactRate}% Contact Rate</span>
+              {/* Compact 1-Row Daily Action Strip */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                  gap: 10,
+                  marginBottom: 16,
+                }}
+              >
+                <div
+                  className="stage-stat-card"
+                  onClick={() => setStatusFilter(statusFilter === 'Not Contacted' ? 'All' : 'Not Contacted')}
+                  style={{
+                    borderLeft: '4px solid #f59e0b',
+                    padding: '12px 14px',
+                    cursor: 'pointer',
+                    background: statusFilter === 'Not Contacted' ? '#fffbeb' : '#fff',
+                  }}
+                >
+                  <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center', fontSize: 11 }}>
+                    <span>New / Pending Calls</span>
+                    <InfoHint text="Assigned active leads not yet contacted. Click to filter your queue." size={12} align="left" />
+                  </div>
+                  <div className="stage-stat-value" style={{ color: '#d97706', fontSize: 22, margin: '4px 0 2px' }}>
+                    {pendingCallsCount}
+                  </div>
+                  <div className="stage-stat-sub" style={{ fontSize: 11 }}>
+                    {statusFilter === 'Not Contacted' ? 'Filtered • Click to show all' : 'Click to call now →'}
+                  </div>
                 </div>
-                <div className="template-card-body">
-                  <div className="dial-grid">
-                    {salesGauges.map((gauge, idx) => {
-                      const radius = 38
-                      const circumference = 2 * Math.PI * radius
-                      const offset = circumference - (gauge.percent / 100) * circumference
-                      return (
-                        <div key={idx} className="dial-item">
-                          <div className="dial-circle-wrapper">
-                            <svg className="dial-circle-svg" viewBox="0 0 96 96">
-                              <circle className="dial-circle-bg" cx="48" cy="48" r={radius} />
-                              <circle
-                                className="dial-circle-fill"
-                                cx="48"
-                                cy="48"
-                                r={radius}
-                                stroke={gauge.color}
-                                strokeWidth="8"
-                                strokeDasharray={circumference}
-                                strokeDashoffset={offset}
-                              />
-                            </svg>
-                            <div className="dial-circle-text">{gauge.percent}%</div>
-                          </div>
-                          <div className="dial-label">{gauge.label}</div>
-                          <div className="dial-subtext">{gauge.subtext}</div>
-                        </div>
-                      )
-                    })}
+
+                <div
+                  className="stage-stat-card"
+                  onClick={() => navigate('/schedule')}
+                  style={{
+                    borderLeft: '4px solid #0284c7',
+                    padding: '12px 14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center', fontSize: 11 }}>
+                    <span>Today&apos;s Follow-ups</span>
+                    <InfoHint text="Scheduled callbacks due today (IST). Click to open Contact Schedule." size={12} />
+                  </div>
+                  <div className="stage-stat-value" style={{ color: '#0284c7', fontSize: 22, margin: '4px 0 2px' }}>
+                    {todayFollowupsCount}
+                  </div>
+                  <div className="stage-stat-sub" style={{ fontSize: 11 }}>Open Contact Schedule →</div>
+                </div>
+
+                <div
+                  className="stage-stat-card"
+                  onClick={() => navigate('/schedule')}
+                  style={{
+                    borderLeft: `4px solid ${overdueFollowupsCount > 0 ? '#dc2626' : '#94a3b8'}`,
+                    padding: '12px 14px',
+                    cursor: 'pointer',
+                    background: overdueFollowupsCount > 0 ? '#fef2f2' : '#fff',
+                  }}
+                >
+                  <div
+                    className="stage-stat-title"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      fontSize: 11,
+                      color: overdueFollowupsCount > 0 ? '#991b1b' : undefined,
+                    }}
+                  >
+                    <span>Overdue Follow-ups</span>
+                    <InfoHint text="Missed callbacks scheduled before today. Click to clear overdue schedule." size={12} />
+                  </div>
+                  <div
+                    className="stage-stat-value"
+                    style={{
+                      color: overdueFollowupsCount > 0 ? '#dc2626' : '#64748b',
+                      fontSize: 22,
+                      margin: '4px 0 2px',
+                    }}
+                  >
+                    {overdueFollowupsCount}
+                  </div>
+                  <div className="stage-stat-sub" style={{ fontSize: 11, color: overdueFollowupsCount > 0 ? '#b91c1c' : undefined }}>
+                    {overdueFollowupsCount > 0 ? 'Action needed →' : 'All caught up'}
+                  </div>
+                </div>
+
+                <div
+                  className="stage-stat-card"
+                  onClick={() => setStatusFilter(statusFilter === 'NON-CONNECT' ? 'All' : 'NON-CONNECT')}
+                  style={{
+                    borderLeft: '4px solid #ea580c',
+                    padding: '12px 14px',
+                    cursor: 'pointer',
+                    background: statusFilter === 'NON-CONNECT' ? '#fff7ed' : '#fff',
+                  }}
+                >
+                  <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center', fontSize: 11 }}>
+                    <span>Non-Connected Retry</span>
+                    <InfoHint text="Leads marked NON-CONNECT (ringing/busy/unreachable) awaiting retry." size={12} />
+                  </div>
+                  <div className="stage-stat-value" style={{ color: '#ea580c', fontSize: 22, margin: '4px 0 2px' }}>
+                    {nonConnectCount}
+                  </div>
+                  <div className="stage-stat-sub" style={{ fontSize: 11 }}>
+                    {statusFilter === 'NON-CONNECT' ? 'Filtered • Click to show all' : 'Click to retry →'}
+                  </div>
+                </div>
+
+                <div
+                  className="stage-stat-card"
+                  onClick={() => navigate('/reports/business')}
+                  style={{
+                    borderLeft: '4px solid #059669',
+                    padding: '12px 14px',
+                    cursor: 'pointer',
+                    background: '#f0fdf4',
+                  }}
+                >
+                  <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center', fontSize: 11, color: '#047857' }}>
+                    <span>{isTeamView ? 'Team Monthly Business' : 'My Monthly Business'}</span>
+                    <InfoHint text="Current month business count & collected Sales Revenue (Qualified + Converted + Onboarded). Click to open Business Report." size={12} color="#047857" align="right" />
+                  </div>
+                  <div className="stage-stat-value" style={{ color: '#059669', fontSize: 20, margin: '4px 0 2px' }}>
+                    {formatINR(monthlySalesRevenue)}
+                  </div>
+                  <div className="stage-stat-sub" style={{ fontSize: 11 }}>
+                    <strong>{monthlyBusinessCount}</strong> business • Adm: <strong>{formatINR(monthlyAdmissionRevenue)}</strong>
                   </div>
                 </div>
               </div>
@@ -1290,7 +1366,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                 </div>
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {['All', 'Not Contacted', 'Contacted'].map(st => (
+                  {['All', 'Not Contacted', 'Contacted', 'NON-CONNECT'].map(st => (
                     <button
                       key={st}
                       onClick={() => setStatusFilter(st)}
@@ -1305,7 +1381,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                         color: statusFilter === st ? '#ffffff' : '#475569',
                       }}
                     >
-                      {st}
+                      {st === 'NON-CONNECT' ? 'Non-Connected' : st}
                     </button>
                   ))}
                 </div>

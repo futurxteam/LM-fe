@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { api } from '../api'
 import { formatINR } from '../constants/leadLifecycle'
+import InfoHint from './InfoHint'
 
 function downloadCsv(filename, headers, rows) {
   const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
@@ -134,11 +135,9 @@ export default function AdmissionRevenueReportView({
             <div>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 7 }}>
                 <IndianRupee size={17} color="#059669" />
-                <span>Sales Advisor Admission Revenue Report (Converted + Onboarded)</span>
+                <span>Sales Advisor Admission Revenue Report</span>
+                <InfoHint text="Calculation: Sum of Converted Business + Onboarded Business per Sales Advisor." align="left" />
               </h3>
-              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                Tracks Admission Revenue as the sum of Converted Business and Onboarded Business per Sales Advisor.
-              </div>
             </div>
           </div>
 
@@ -281,7 +280,10 @@ export default function AdmissionRevenueReportView({
       {/* KPI Strip */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 12 }}>
         <div className="template-card" style={{ padding: 15, borderTop: '3px solid #059669' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#047857' }}>ADMISSION REVENUE (COLLECTED)</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', display: 'flex', alignItems: 'center' }}>
+            <span>ADMISSION REVENUE</span>
+            <InfoHint text="Total collected payment across Converted + Onboarded admissions." size={12} color="#047857" align="left" />
+          </div>
           <div style={{ fontSize: 24, fontWeight: 800, color: '#059669', marginTop: 4 }}>
             {formatINR(kpi.admissionRevenue || 0)}
           </div>
@@ -291,7 +293,10 @@ export default function AdmissionRevenueReportView({
         </div>
 
         <div className="template-card" style={{ padding: 15, borderTop: '3px solid #0284c7' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#0369a1' }}>ADMISSION TURNOVER (FEES)</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#0369a1', display: 'flex', alignItems: 'center' }}>
+            <span>ADMISSION TURNOVER</span>
+            <InfoHint text="Total Course Fees across Converted + Onboarded admissions." size={12} />
+          </div>
           <div style={{ fontSize: 22, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>
             {formatINR(kpi.admissionTurnover || 0)}
           </div>
@@ -301,7 +306,10 @@ export default function AdmissionRevenueReportView({
         </div>
 
         <div className="template-card" style={{ padding: 15, borderTop: '3px solid #4f46e5' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#4338ca' }}>TOTAL ADMISSIONS (CONV + ONB)</div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#4338ca', display: 'flex', alignItems: 'center' }}>
+            <span>TOTAL ADMISSIONS</span>
+            <InfoHint text="Count of Converted + Onboarded admissions." size={12} />
+          </div>
           <div style={{ fontSize: 24, fontWeight: 800, color: '#312e81', marginTop: 4 }}>
             {kpi.admissionCount || 0}
           </div>
@@ -446,7 +454,8 @@ export default function AdmissionRevenueReportView({
             <div className="template-card-header">
               <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Users size={15} />
-                <span>Sales Advisor Admission Revenue Breakdown (Converted + Onboarded)</span>
+                <span>Sales Advisor Admission Revenue Breakdown</span>
+                <InfoHint text="Converted Business + Onboarded Business per Sales Advisor." align="left" />
               </h3>
               <span className="header-badge">{byAdvisor.length} Advisor{byAdvisor.length === 1 ? '' : 's'}</span>
             </div>
@@ -459,7 +468,10 @@ export default function AdmissionRevenueReportView({
                       <th>Assigned</th>
                       <th>Converted Business</th>
                       <th>Onboarded Business</th>
-                      <th>Admission Revenue (Conv + Onb)</th>
+                      <th>
+                        Admission Revenue
+                        <InfoHint text="Collected revenue, admission count & fees from Converted + Onboarded." size={12} />
+                      </th>
                       <th>Collection %</th>
                       <th style={{ textAlign: 'right' }}>Leads</th>
                     </tr>
@@ -537,7 +549,8 @@ export default function AdmissionRevenueReportView({
               <div className="template-card-header">
                 <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <TrendingUp size={15} />
-                  <span>Monthly Admission Revenue Trend (Converted + Onboarded)</span>
+                  <span>Monthly Admission Revenue Trend</span>
+                  <InfoHint text="Monthly Converted + Onboarded admissions, fees, and collected revenue." align="left" />
                 </h3>
               </div>
               <div className="template-card-body" style={{ padding: 0 }}>
@@ -549,8 +562,14 @@ export default function AdmissionRevenueReportView({
                         <th>Converted</th>
                         <th>Onboarded</th>
                         <th>Total Admissions</th>
-                        <th>Admission Turnover (Fees)</th>
-                        <th>Admission Revenue (Collected)</th>
+                        <th>
+                          Admission Turnover
+                          <InfoHint text="Total Course Fees across Converted + Onboarded." size={12} />
+                        </th>
+                        <th>
+                          Admission Revenue
+                          <InfoHint text="Total collected payment across Converted + Onboarded." size={12} />
+                        </th>
                         <th>Pending Balance</th>
                       </tr>
                     </thead>

@@ -14,6 +14,9 @@ import {
   ToggleLeft,
   ToggleRight,
   Search,
+  UserCheck,
+  Shuffle,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { api } from '../api'
 
@@ -23,18 +26,28 @@ export default function PublicLinksView({ crmMeta, showToast }) {
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [copiedId, setCopiedId] = useState(null)
 
-  // Selected card drilldown
+  // Selected card drilldown & assignment state
   const [selectedLink, setSelectedLink] = useState(null)
   const [linkLeads, setLinkLeads] = useState([])
+  const [eligibleReps, setEligibleReps] = useState([])
+  const [isAdminScope, setIsAdminScope] = useState(true)
   const [leadsLoading, setLeadsLoading] = useState(false)
   const [leadSearch, setLeadSearch] = useState('')
+  const [assignFilter, setAssignFilter] = useState('all') // 'all' | 'unassigned' | 'assigned'
+  const [selectedLeadIds, setSelectedLeadIds] = useState([])
+  const [assignMode, setAssignMode] = useState('round_robin_all') // 'round_robin_all' | 'round_robin_selected' | 'single_rep'
+  const [selectedRepIds, setSelectedRepIds] = useState([])
+  const [singleRepId, setSingleRepId] = useState('')
+  const [assigning, setAssigning] = useState(false)
+  const [rowAssigningId, setRowAssigningId] = useState(null)
 
-  // Create form state
+  // Create form state (College form defaults Auto Round-Robin to OFF)
   const [formState, setFormState] = useState({
     name: '',
     formType: 'college',
     leadSource: 'College',
     description: '',
+    autoRoundRobin: false,
   })
   const [creating, setCreating] = useState(false)
 
@@ -91,7 +104,13 @@ export default function PublicLinksView({ crmMeta, showToast }) {
       if (res?.success) {
         showToast?.(`Created public link "${res.link.name}"`)
         setShowCreateModal(false)
-        setFormState({ name: '', formType: 'college', leadSource: 'College', description: '' })
+        setFormState({
+          name: '',
+          formType: 'college',
+          leadSource: 'College',
+          description: '',
+          autoRoundRobin: false,
+        })
         loadLinks()
       }
     } catch (err) {
@@ -106,9 +125,29 @@ export default function PublicLinksView({ crmMeta, showToast }) {
     try {
       await api.updatePublicFormLink(link.id, { active: !link.active })
       showToast?.(`Link "${link.name}" ${link.active ? 'paused' : 'activated'}`)
+      if (selectedLink?.id === link.id) {
+        setSelectedLink(prev => (prev ? { ...prev, active: !link.active } : prev))
+      }
       loadLinks()
     } catch (err) {
       showToast?.(err.message || 'Failed to update link', 'error')
+    }
+  }
+
+  const handleToggleAutoRoundRobin = async (e, link) => {
+    e.stopPropagation()
+    const nextVal = !link.autoRoundRobin
+    try {
+      await api.updatePublicFormLink(link.id, { autoRoundRobin: nextVal })
+      showToast?.(
+        `Auto Round-Robin ${nextVal ? 'enabled' : 'disabled'} for "${link.name}"`
+      )
+      if (selectedLink?.id === link.id) {
+        setSelectedLink(prev => (prev ? { ...prev, autoRoundRobin: nextVal } : prev))
+      }
+      loadLinks()
+    } catch (err) {
+      showToast?.(err.message || 'Failed to update Auto Round-Robin setting', 'error')
     }
   }
 
@@ -128,11 +167,18 @@ export default function PublicLinksView({ crmMeta, showToast }) {
   const openLinkLeads = async link => {
     setSelectedLink(link)
     setLeadSearch('')
+    setAssignFilter('all')
+    setSelectedLeadIds([])
+    setSelectedRepIds([])
+    setSingleRepId('')
     setLeadsLoading(true)
     try {
       const res = await api.getPublicFormLinkLeads(link.id)
       if (res?.success) {
         setLinkLeads(res.leads || [])
+        setEligibleReps(res.eligibleReps || [])
+        setIsAdminScope(res.isAdmin !== false)
+        if (res.link) setSelectedLink(res.link)
       }
     } catch (err) {
       showToast?.(err.message || 'Failed to load applicants', 'error')
@@ -141,9 +187,97 @@ export default function PublicLinksView({ crmMeta, showToast }) {
     }
   }
 
+  const refreshSelectedLinkLeads = async () => {
+    if (!selectedLink) return
+    setLeadsLoading(true)
+    try {
+      const res = await api.getPublicFormLinkLeads(selectedLink.id)
+      if (res?.success) {
+        setLinkLeads(res.leads || [])
+        setEligibleReps(res.eligibleReps || [])
+        setIsAdminScope(res.isAdmin !== false)
+        if (res.link) setSelectedLink(res.link)
+      }
+      loadLinks()
+    } catch (err) {
+      showToast?.(err.message || 'Failed to refresh applicants', 'error')
+    } finally {
+      setLeadsLoading(false)
+    }
+  }
+
+  const toggleLeadSelection = id => {
+    setSelectedLeadIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]))
+  }
+
+  const toggleRepSelection = repId => {
+    setSelectedRepIds(prev => (prev.includes(repId) ? prev.filter(x => x !== repId) : [...prev, repId]))
+  }
+
+  const handleBulkAssign = async ({ assignAllUnassigned = false } = {}) => {
+    if (!selectedLink) return
+    if (!assignAllUnassigned && selectedLeadIds.length === 0) {
+      showToast?.('Select at least one student lead to assign.', 'error')
+      return
+    }
+    if (assignMode === 'single_rep' && !singleRepId) {
+      showToast?.('Please choose a sales advisor.', 'error')
+      return
+    }
+    if (assignMode === 'round_robin_selected' && selectedRepIds.length === 0) {
+      showToast?.('Please select at least one sales advisor for Round-Robin.', 'error')
+      return
+    }
+
+    setAssigning(true)
+    try {
+      const res = await api.assignPublicFormLeads(selectedLink.id, {
+        mode: assignMode,
+        leadIds: assignAllUnassigned ? [] : selectedLeadIds,
+        assignAllUnassigned,
+        repId: assignMode === 'single_rep' ? singleRepId : undefined,
+        repIds: assignMode === 'round_robin_selected' ? selectedRepIds : undefined,
+      })
+      if (res?.success) {
+        showToast?.(res.message || 'Leads assigned successfully!')
+        setSelectedLeadIds([])
+        await refreshSelectedLinkLeads()
+      }
+    } catch (err) {
+      showToast?.(err.message || 'Failed to assign leads', 'error')
+    } finally {
+      setAssigning(false)
+    }
+  }
+
+  const handleIndividualRowAssign = async (leadId, targetRepId) => {
+    if (!selectedLink || !targetRepId) return
+    setRowAssigningId(leadId)
+    try {
+      const res = await api.assignPublicFormLeads(selectedLink.id, {
+        mode: 'single_rep',
+        leadIds: [leadId],
+        repId: targetRepId,
+      })
+      if (res?.success) {
+        showToast?.(res.message || 'Lead assigned!')
+        await refreshSelectedLinkLeads()
+      }
+    } catch (err) {
+      showToast?.(err.message || 'Failed to assign lead', 'error')
+    } finally {
+      setRowAssigningId(null)
+    }
+  }
+
   // Drilldown view: Students who applied via the clicked Link Card
   if (selectedLink) {
+    const unassignedTotal = linkLeads.filter(l => l.assignmentStatus === 'UNASSIGNED').length
+    const assignedTotal = linkLeads.length - unassignedTotal
+
     const filteredLeads = linkLeads.filter(l => {
+      if (assignFilter === 'unassigned' && l.assignmentStatus !== 'UNASSIGNED') return false
+      if (assignFilter === 'assigned' && l.assignmentStatus === 'UNASSIGNED') return false
       if (!leadSearch.trim()) return true
       const q = leadSearch.toLowerCase()
       return (
@@ -155,8 +289,12 @@ export default function PublicLinksView({ crmMeta, showToast }) {
       )
     })
 
+    const allVisibleSelected =
+      filteredLeads.length > 0 && filteredLeads.every(l => selectedLeadIds.includes(l.id))
+
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* Header Bar */}
         <div
           style={{
             display: 'flex',
@@ -191,7 +329,7 @@ export default function PublicLinksView({ crmMeta, showToast }) {
               <ArrowLeft size={15} /> All Links
             </button>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#0f172a' }}>{selectedLink.name}</h2>
                 <span
                   style={{
@@ -206,6 +344,27 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                 >
                   {selectedLink.formType}
                 </span>
+                <button
+                  type="button"
+                  onClick={e => handleToggleAutoRoundRobin(e, selectedLink)}
+                  title="Toggle automatic Round-Robin for new submissions on this form"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '3px 10px',
+                    borderRadius: 99,
+                    border: selectedLink.autoRoundRobin ? '1px solid #86efac' : '1px solid #cbd5e1',
+                    background: selectedLink.autoRoundRobin ? '#dcfce7' : '#f1f5f9',
+                    color: selectedLink.autoRoundRobin ? '#166534' : '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {selectedLink.autoRoundRobin ? <ToggleRight size={15} /> : <ToggleLeft size={15} />}
+                  Auto Round-Robin: {selectedLink.autoRoundRobin ? 'ON' : 'OFF'}
+                </button>
               </div>
               <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
                 Share URL: <code style={{ color: '#0369a1' }}>{getShareUrl(selectedLink.slug)}</code>
@@ -213,7 +372,7 @@ export default function PublicLinksView({ crmMeta, showToast }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={e => handleCopy(e, selectedLink)}
@@ -256,6 +415,227 @@ export default function PublicLinksView({ crmMeta, showToast }) {
           </div>
         </div>
 
+        {/* Assignment Controls Panel (Admin: all reps | Manager: team reps only) */}
+        <div
+          style={{
+            background: '#fff',
+            borderRadius: 12,
+            border: '1px solid #e2e8f0',
+            padding: '16px 18px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <SlidersHorizontal size={16} color="#1b2b6b" />
+              <span style={{ fontWeight: 800, fontSize: 14, color: '#0f172a' }}>Lead Assignment Controls</span>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 99,
+                  background: isAdminScope ? '#eff6ff' : '#fef3c7',
+                  color: isAdminScope ? '#1d4ed8' : '#92400e',
+                }}
+              >
+                {isAdminScope ? `All Active Advisors (${eligibleReps.length})` : `My Team Only (${eligibleReps.length})`}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {[
+                { id: 'round_robin_all', label: isAdminScope ? 'Auto Round-Robin (All)' : 'Auto Round-Robin (My Team)', Icon: Shuffle },
+                { id: 'round_robin_selected', label: 'Round-Robin (Selected Reps)', Icon: Users },
+                { id: 'single_rep', label: 'Single Sales Rep', Icon: UserCheck },
+              ].map(m => {
+                const IconComp = m.Icon
+                const active = assignMode === m.id
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setAssignMode(m.id)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '6px 12px',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      border: active ? '1.5px solid #1b2b6b' : '1px solid #cbd5e1',
+                      background: active ? '#1b2b6b' : '#f8fafc',
+                      color: active ? '#fff' : '#334155',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <IconComp size={13} />
+                    <span>{m.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Mode-Specific Rep Picker */}
+          {assignMode === 'round_robin_selected' && (
+            <div style={{ background: '#f8fafc', borderRadius: 8, padding: '10px 12px', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 8 }}>
+                Select Sales Advisors for Round-Robin Distribution ({selectedRepIds.length} selected):
+              </div>
+              {eligibleReps.length === 0 ? (
+                <div style={{ fontSize: 12, color: '#dc2626' }}>No eligible sales advisors available.</div>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {eligibleReps.map(rep => {
+                    const checked = selectedRepIds.includes(rep.id)
+                    return (
+                      <button
+                        key={rep.id}
+                        type="button"
+                        onClick={() => toggleRepSelection(rep.id)}
+                        style={{
+                          padding: '5px 11px',
+                          borderRadius: 99,
+                          fontSize: 12,
+                          fontWeight: 600,
+                          border: checked ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                          background: checked ? '#e0f2fe' : '#fff',
+                          color: checked ? '#0369a1' : '#334155',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                        }}
+                      >
+                        {checked && <Check size={12} />}
+                        <span>{rep.name}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {assignMode === 'single_rep' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>Target Sales Advisor:</label>
+              <select
+                value={singleRepId}
+                onChange={e => setSingleRepId(e.target.value)}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #cbd5e1',
+                  fontSize: 13,
+                  minWidth: 230,
+                  background: '#fff',
+                }}
+              >
+                <option value="">-- Select Sales Advisor --</option>
+                {eligibleReps.map(rep => (
+                  <option key={rep.id} value={rep.id}>
+                    {rep.name} ({rep.title})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Action Buttons Row */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 4, borderTop: '1px solid #f1f5f9' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#475569' }}>
+                <strong>{selectedLeadIds.length}</strong> lead(s) selected • <strong style={{ color: '#d97706' }}>{unassignedTotal}</strong> unassigned
+              </span>
+              {unassignedTotal > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedLeadIds(
+                      linkLeads.filter(l => l.assignmentStatus === 'UNASSIGNED').map(l => l.id)
+                    )
+                  }
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    border: '1px solid #fcd34d',
+                    background: '#fffbeb',
+                    color: '#92400e',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Select All Unassigned ({unassignedTotal})
+                </button>
+              )}
+              {selectedLeadIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedLeadIds([])}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 6,
+                    border: '1px solid #cbd5e1',
+                    background: '#fff',
+                    color: '#64748b',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Clear Selection
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {unassignedTotal > 0 && (
+                <button
+                  type="button"
+                  disabled={assigning}
+                  onClick={() => handleBulkAssign({ assignAllUnassigned: true })}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 8,
+                    border: '1px solid #059669',
+                    background: '#ecfdf5',
+                    color: '#047857',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: assigning ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {assigning ? 'Assigning...' : `Assign All Unassigned (${unassignedTotal})`}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={assigning || selectedLeadIds.length === 0}
+                onClick={() => handleBulkAssign({ assignAllUnassigned: false })}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: selectedLeadIds.length === 0 ? '#cbd5e1' : '#1b2b6b',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: assigning || selectedLeadIds.length === 0 ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {assigning ? 'Assigning...' : `Assign Selected (${selectedLeadIds.length})`}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Students Table */}
         <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
           <div
             style={{
@@ -268,9 +648,37 @@ export default function PublicLinksView({ crmMeta, showToast }) {
               flexWrap: 'wrap',
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
-              Students Applied ({filteredLeads.length})
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
+                Students Applied ({filteredLeads.length})
+              </div>
+              <div style={{ display: 'flex', gap: 4 }}>
+                {[
+                  { id: 'all', label: `All (${linkLeads.length})` },
+                  { id: 'unassigned', label: `Unassigned (${unassignedTotal})` },
+                  { id: 'assigned', label: `Assigned (${assignedTotal})` },
+                ].map(f => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setAssignFilter(f.id)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 99,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: assignFilter === f.id ? '#1b2b6b' : '#f1f5f9',
+                      color: assignFilter === f.id ? '#fff' : '#475569',
+                    }}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
             <div style={{ position: 'relative', minWidth: 240 }}>
               <Search size={14} style={{ position: 'absolute', left: 10, top: 10, color: '#94a3b8' }} />
               <input
@@ -293,70 +701,128 @@ export default function PublicLinksView({ crmMeta, showToast }) {
             <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>Loading applicants...</div>
           ) : filteredLeads.length === 0 ? (
             <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
-              No students have applied via this link yet. Share the link to start receiving leads automatically into Round-Robin!
+              {linkLeads.length === 0
+                ? 'No students have applied via this link yet. Share the link to start collecting leads.'
+                : 'No applicants match the current filter/search.'}
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                    <th style={{ padding: '10px 12px', width: 34 }}>
+                      <input
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={e => {
+                          if (e.target.checked) {
+                            setSelectedLeadIds(Array.from(new Set([...selectedLeadIds, ...filteredLeads.map(l => l.id)])))
+                          } else {
+                            const visibleSet = new Set(filteredLeads.map(l => l.id))
+                            setSelectedLeadIds(selectedLeadIds.filter(id => !visibleSet.has(id)))
+                          }
+                        }}
+                      />
+                    </th>
                     <th style={{ padding: '10px 14px' }}>Student</th>
                     <th style={{ padding: '10px 14px' }}>Phone / Email</th>
                     {selectedLink.formType === 'college' && <th style={{ padding: '10px 14px' }}>College & Age</th>}
                     <th style={{ padding: '10px 14px' }}>Location</th>
                     <th style={{ padding: '10px 14px' }}>Course</th>
-                    <th style={{ padding: '10px 14px' }}>Assigned Advisor</th>
+                    <th style={{ padding: '10px 14px' }}>Assigned Advisor / Individual Assign</th>
                     <th style={{ padding: '10px 14px' }}>Stage</th>
                     <th style={{ padding: '10px 14px' }}>Applied On</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredLeads.map(l => (
-                    <tr key={l.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '10px 14px', fontWeight: 600, color: '#0f172a' }}>{l.fullName}</td>
-                      <td style={{ padding: '10px 14px' }}>
-                        <div style={{ fontWeight: 600 }}>{l.phone}</div>
-                        {l.email && <div style={{ fontSize: 11, color: '#64748b' }}>{l.email}</div>}
-                      </td>
-                      {selectedLink.formType === 'college' && (
-                        <td style={{ padding: '10px 14px' }}>
-                          <div style={{ fontWeight: 500 }}>{l.collegeName || '—'}</div>
-                          {l.age && <div style={{ fontSize: 11, color: '#64748b' }}>Age: {l.age}</div>}
+                  {filteredLeads.map(l => {
+                    const isSelected = selectedLeadIds.includes(l.id)
+                    const currentRepId = l.assignedTo?.repId ? String(l.assignedTo.repId) : ''
+                    return (
+                      <tr
+                        key={l.id}
+                        style={{
+                          borderBottom: '1px solid #f1f5f9',
+                          background: isSelected ? '#f0f9ff' : 'transparent',
+                        }}
+                      >
+                        <td style={{ padding: '10px 12px' }}>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleLeadSelection(l.id)}
+                          />
                         </td>
-                      )}
-                      <td style={{ padding: '10px 14px' }}>{l.district || l.preferredLocation || '—'}</td>
-                      <td style={{ padding: '10px 14px' }}>{l.courseProgram || '—'}</td>
-                      <td style={{ padding: '10px 14px' }}>
-                        {l.assignedTo?.repName ? (
-                          <span style={{ fontWeight: 600, color: '#0369a1' }}>{l.assignedTo.repName}</span>
-                        ) : (
-                          <span style={{ color: '#d97706', fontWeight: 600 }}>System Pool</span>
+                        <td style={{ padding: '10px 14px', fontWeight: 600, color: '#0f172a' }}>{l.fullName}</td>
+                        <td style={{ padding: '10px 14px' }}>
+                          <div style={{ fontWeight: 600 }}>{l.phone}</div>
+                          {l.email && <div style={{ fontSize: 11, color: '#64748b' }}>{l.email}</div>}
+                        </td>
+                        {selectedLink.formType === 'college' && (
+                          <td style={{ padding: '10px 14px' }}>
+                            <div style={{ fontWeight: 500 }}>{l.collegeName || '—'}</div>
+                            {l.age && <div style={{ fontSize: 11, color: '#64748b' }}>Age: {l.age}</div>}
+                          </td>
                         )}
-                      </td>
-                      <td style={{ padding: '10px 14px' }}>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            padding: '3px 8px',
-                            borderRadius: 6,
-                            background: l.leadStatus === 'NEW LEAD' ? '#eff6ff' : '#f1f5f9',
-                            color: l.leadStatus === 'NEW LEAD' ? '#1d4ed8' : '#334155',
-                          }}
-                        >
-                          {l.leadStatus || 'NEW LEAD'}
-                        </span>
-                      </td>
-                      <td style={{ padding: '10px 14px', fontSize: 12, color: '#64748b' }}>
-                        {new Date(l.createdTime || l.createdAt).toLocaleString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </td>
-                    </tr>
-                  ))}
+                        <td style={{ padding: '10px 14px' }}>{l.district || l.preferredLocation || '—'}</td>
+                        <td style={{ padding: '10px 14px' }}>{l.courseProgram || '—'}</td>
+                        <td style={{ padding: '10px 14px' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            {l.assignedTo?.repName ? (
+                              <span style={{ fontWeight: 700, color: '#0369a1', fontSize: 12 }}>{l.assignedTo.repName}</span>
+                            ) : (
+                              <span style={{ color: '#d97706', fontWeight: 700, fontSize: 12 }}>Unassigned Pool</span>
+                            )}
+                            <select
+                              value={eligibleReps.some(r => r.id === currentRepId) ? currentRepId : ''}
+                              disabled={rowAssigningId === l.id || eligibleReps.length === 0}
+                              onChange={e => handleIndividualRowAssign(l.id, e.target.value)}
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: 6,
+                                border: '1px solid #cbd5e1',
+                                fontSize: 11,
+                                background: '#f8fafc',
+                                color: '#334155',
+                                maxWidth: 180,
+                              }}
+                            >
+                              <option value="">
+                                {rowAssigningId === l.id ? 'Assigning...' : l.assignedTo?.repName ? 'Reassign advisor...' : 'Assign individually...'}
+                              </option>
+                              {eligibleReps.map(rep => (
+                                <option key={rep.id} value={rep.id}>
+                                  {rep.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </td>
+                        <td style={{ padding: '10px 14px' }}>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              padding: '3px 8px',
+                              borderRadius: 6,
+                              background: l.leadStatus === 'NEW LEAD' ? '#eff6ff' : '#f1f5f9',
+                              color: l.leadStatus === 'NEW LEAD' ? '#1d4ed8' : '#334155',
+                            }}
+                          >
+                            {l.leadStatus || 'NEW LEAD'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '10px 14px', fontSize: 12, color: '#64748b' }}>
+                          {new Date(l.createdTime || l.createdAt).toLocaleString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -386,7 +852,7 @@ export default function PublicLinksView({ crmMeta, showToast }) {
             <Link2 size={20} color="#0284c7" /> Shareable Public Form Links
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748b' }}>
-            Create College or General inquiry links. Submissions automatically deduplicate by phone and enter Round-Robin assignment. Click any card to view students who applied.
+            Create College or General inquiry links. College forms have Auto Round-Robin OFF by default so you can review and assign applicants via Round-Robin, Selected Reps, or Individually.
           </p>
         </div>
 
@@ -467,7 +933,7 @@ export default function PublicLinksView({ crmMeta, showToast }) {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
             gap: 16,
           }}
         >
@@ -547,6 +1013,23 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                         >
                           {link.active ? 'Active' : 'Paused'}
                         </span>
+                        <button
+                          type="button"
+                          onClick={e => handleToggleAutoRoundRobin(e, link)}
+                          title="Click to toggle Auto Round-Robin for new submissions"
+                          style={{
+                            fontSize: 10,
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 99,
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: link.autoRoundRobin ? '#dcfce7' : '#fef3c7',
+                            color: link.autoRoundRobin ? '#166534' : '#92400e',
+                          }}
+                        >
+                          Auto RR: {link.autoRoundRobin ? 'ON' : 'OFF'}
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -603,8 +1086,10 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                     <div style={{ fontSize: 17, fontWeight: 800, color: '#0f172a' }}>{link.submissionsCount || 0}</div>
                   </div>
                   <div>
-                    <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>NEW</div>
-                    <div style={{ fontSize: 17, fontWeight: 800, color: '#0284c7' }}>{link.newLeadsCount || 0}</div>
+                    <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>UNASSIGNED</div>
+                    <div style={{ fontSize: 17, fontWeight: 800, color: (link.unassignedCount || 0) > 0 ? '#d97706' : '#0284c7' }}>
+                      {link.unassignedCount || 0}
+                    </div>
                   </div>
                   <div>
                     <div style={{ fontSize: 10, color: '#64748b', fontWeight: 600 }}>CONVERTED</div>
@@ -657,7 +1142,7 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                       cursor: 'pointer',
                     }}
                   >
-                    <Users size={13} /> View Students
+                    <Users size={13} /> View &amp; Assign
                   </button>
                 </div>
               </div>
@@ -704,7 +1189,14 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   <button
                     type="button"
-                    onClick={() => setFormState(prev => ({ ...prev, formType: 'college', leadSource: 'College' }))}
+                    onClick={() =>
+                      setFormState(prev => ({
+                        ...prev,
+                        formType: 'college',
+                        leadSource: 'College',
+                        autoRoundRobin: false,
+                      }))
+                    }
                     style={{
                       padding: '10px 12px',
                       borderRadius: 8,
@@ -719,12 +1211,19 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                   >
                     <div>College Form</div>
                     <div style={{ fontSize: 11, fontWeight: 400, color: '#64748b', marginTop: 2 }}>
-                      Age, College, Location & Course
+                      Age, College, Location &amp; Course
                     </div>
                   </button>
                   <button
                     type="button"
-                    onClick={() => setFormState(prev => ({ ...prev, formType: 'general', leadSource: prev.leadSource === 'College' ? 'Workshop' : prev.leadSource }))}
+                    onClick={() =>
+                      setFormState(prev => ({
+                        ...prev,
+                        formType: 'general',
+                        leadSource: prev.leadSource === 'College' ? 'Workshop' : prev.leadSource,
+                        autoRoundRobin: true,
+                      }))
+                    }
                     style={{
                       padding: '10px 12px',
                       borderRadius: 8,
@@ -739,11 +1238,43 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                   >
                     <div>General Form</div>
                     <div style={{ fontSize: 11, fontWeight: 400, color: '#64748b', marginTop: 2 }}>
-                      Standard inquiry & location
+                      Standard inquiry &amp; location
                     </div>
                   </button>
                 </div>
               </div>
+
+              {/* Automatic Round-Robin Toggle Setting (OFF by default for College forms) */}
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  border: formState.autoRoundRobin ? '1px solid #86efac' : '1px solid #e2e8f0',
+                  background: formState.autoRoundRobin ? '#f0fdf4' : '#f8fafc',
+                  cursor: 'pointer',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
+                    Automatic Round-Robin Assignment
+                  </div>
+                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                    {formState.autoRoundRobin
+                      ? 'ON: New submissions auto-assign immediately via Round-Robin.'
+                      : 'OFF (Default for College): New submissions stay unassigned in this form list until you assign them.'}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(formState.autoRoundRobin)}
+                  onChange={e => setFormState(prev => ({ ...prev, autoRoundRobin: e.target.checked }))}
+                  style={{ width: 16, height: 16, marginTop: 2, cursor: 'pointer' }}
+                />
+              </label>
 
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 5 }}>
@@ -816,4 +1347,3 @@ export default function PublicLinksView({ crmMeta, showToast }) {
     </div>
   )
 }
-

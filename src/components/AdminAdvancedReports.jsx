@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { api } from '../api'
 import { formatINR, getStatusBadgeStyle, getHeatBadgeStyle } from '../constants/leadLifecycle'
+import InfoHint from './InfoHint'
 
 function downloadCsv(filename, headers, rows) {
   const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
@@ -1402,7 +1403,10 @@ export default function AdminAdvancedReports({
               <div style={{ fontSize: 11, color: '#64748b' }}>Course Fees minus Paid Amount</div>
             </div>
             <div className="template-card" style={{ padding: 16, borderTop: '3px solid #059669', background: '#f0fdf4' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#047857' }}>ADMISSION REVENUE (CONV + ONB)</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#047857', display: 'flex', alignItems: 'center' }}>
+                <span>ADMISSION REVENUE</span>
+                <InfoHint text="Calculation: Counts & collected revenue across Converted + Onboarded admissions." size={12} color="#047857" align="right" />
+              </div>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#059669', marginTop: 6 }}>
                 {formatINR(report.financialReport?.admissionRevenue || 0)}
               </div>
@@ -1520,7 +1524,10 @@ export default function AdminAdvancedReports({
                     <th>Non-Prospect</th>
                     <th>Lost</th>
                     <th>Qual / Conv / Onb</th>
-                    <th style={{ color: '#047857' }}>Admission Revenue (Conv + Onb)</th>
+                    <th style={{ color: '#047857' }}>
+                      Admission Revenue
+                      <InfoHint text="Collected revenue, admission count & fees from Converted + Onboarded." size={12} color="#047857" />
+                    </th>
                     <th>Steps</th>
                     <th>Course Fees / Paid</th>
                   </tr>
