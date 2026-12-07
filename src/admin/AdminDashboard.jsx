@@ -1719,6 +1719,8 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   const assignedCount = stats?.assignedCount || 0
   const contactedCount = stats?.contactedCount || 0
   const nonConnectCount = stats?.nonConnectCount || 0
+  const newLeadCount =
+    stats?.newLeadCount ?? Math.max(0, (stats?.notContactedCount || 0) - nonConnectCount)
   const nonProspectCount = stats?.nonProspectCount || 0
   const hotCount = stats?.hotCount || 0
   const warmCount = stats?.warmCount || 0
@@ -2073,11 +2075,11 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                     {[
                       {
                         title: 'New Leads',
-                        value: poolCount,
+                        value: newLeadCount,
                         color: '#7c3aed',
-                        sub: 'Waiting for counselor assignment',
-                        info: 'Unassigned incoming leads currently in the Lead Pool awaiting allocation.',
-                        onClick: () => setActiveTab('pool'),
+                        sub: poolCount > 0 ? `Waiting for first call • ${poolCount} in Pool` : 'Assigned, waiting for first call',
+                        info: 'Assigned leads still in NEW LEAD status awaiting first counselor outreach.',
+                        onClick: () => openLeadFilterView('NEW LEAD'),
                       },
                       {
                         title: 'Leads Assigned',
