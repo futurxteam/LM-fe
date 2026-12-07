@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Calendar,
   Clock,
@@ -121,6 +121,9 @@ export default function FollowupScheduleView({
     byCounselor: [],
   })
 
+  const showNotifyRef = useRef(showNotify)
+  showNotifyRef.current = showNotify
+
   const loadSchedule = useCallback(async () => {
     setLoading(true)
     try {
@@ -144,13 +147,13 @@ export default function FollowupScheduleView({
         })
       }
     } catch (err) {
-      if (showNotify) {
-        showNotify('error', err.message || 'Failed to load contact schedule')
+      if (showNotifyRef.current) {
+        showNotifyRef.current('error', err.message || 'Failed to load contact schedule')
       }
     } finally {
       setLoading(false)
     }
-  }, [selectedDate, selectedRepId, searchText, isAdmin, showNotify])
+  }, [selectedDate, selectedRepId, searchText, isAdmin])
 
   useEffect(() => {
     const timer = setTimeout(() => {

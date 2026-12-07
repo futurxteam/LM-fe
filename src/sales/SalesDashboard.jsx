@@ -220,6 +220,42 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
         ? api.getLeads({ ...commonParams, role: 'sales' })
         : api.getLeads({ ...commonParams, repId: user?.id || user?._id || 'sales_01' })
 
+      if (silent) {
+        // Silent background poll: ONLY refresh assigned leads, and skip state updates if unchanged (zero visual disturbance)
+        const leadsData = await leadsPromise
+        const list = Array.isArray(leadsData) ? leadsData : (leadsData?.leads || [])
+        const nextTotal = Array.isArray(leadsData) ? list.length : (leadsData?.total ?? list.length)
+        const nextTotalPages = Array.isArray(leadsData) ? 1 : (leadsData?.totalPages || 1)
+        const newIds = new Set(list.map(l => String(l.id || l._id)))
+
+        let added = 0
+        if (knownLeadIdsRef.current && !isTeamView) {
+          for (const l of list) {
+            const lid = String(l.id || l._id)
+            if (!knownLeadIdsRef.current.has(lid)) added++
+          }
+        }
+        knownLeadIdsRef.current = newIds
+
+        const nextSig = list
+          .map(l => `${l.id || l._id}:${l.leadStatus || ''}:${l.updatedAt || ''}:${l.formTag || ''}`)
+          .join('|')
+        const prevSig = leads
+          .map(l => `${l.id || l._id}:${l.leadStatus || ''}:${l.updatedAt || ''}:${l.formTag || ''}`)
+          .join('|')
+
+        if (nextSig !== prevSig || nextTotal !== totalLeadsCount) {
+          setLeads(list)
+          setTotalLeadsCount(nextTotal)
+          setTotalPages(nextTotalPages)
+        }
+        if (added > 0) {
+          playChime?.()
+          showNotify('success', `${added} new lead${added === 1 ? '' : 's'} assigned to you!`)
+        }
+        return
+      }
+
       const [leadsData, statsData, summaryData] = await Promise.all([
         leadsPromise,
         api.getStats(),
@@ -227,20 +263,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
       ])
 
       const list = Array.isArray(leadsData) ? leadsData : (leadsData?.leads || [])
-      const newIds = new Set(list.map(l => String(l.id || l._id)))
-
-      if (silent && knownLeadIdsRef.current && !isTeamView) {
-        let added = 0
-        for (const l of list) {
-          const lid = String(l.id || l._id)
-          if (!knownLeadIdsRef.current.has(lid)) added++
-        }
-        if (added > 0) {
-          playChime?.()
-          showNotify('success', `${added} new lead${added === 1 ? '' : 's'} assigned to you!`)
-        }
-      }
-      knownLeadIdsRef.current = newIds
+      knownLeadIdsRef.current = new Set(list.map(l => String(l.id || l._id)))
 
       setLeads(list)
       setTotalLeadsCount(Array.isArray(leadsData) ? list.length : (leadsData?.total ?? list.length))
