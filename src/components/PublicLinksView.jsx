@@ -17,7 +17,11 @@ import {
   UserCheck,
   Shuffle,
   SlidersHorizontal,
+  QrCode,
+  Download,
+  X,
 } from 'lucide-react'
+import QRCode from 'qrcode'
 import { api } from '../api'
 
 export default function PublicLinksView({ crmMeta, showToast }) {
@@ -25,6 +29,11 @@ export default function PublicLinksView({ crmMeta, showToast }) {
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [copiedId, setCopiedId] = useState(null)
+
+  // QR Code Generator Modal State
+  const [qrLink, setQrLink] = useState(null)
+  const [qrDataUrl, setQrDataUrl] = useState('')
+  const [qrGenerating, setQrGenerating] = useState(false)
 
   // Selected card drilldown & assignment state
   const [selectedLink, setSelectedLink] = useState(null)
@@ -90,6 +99,303 @@ export default function PublicLinksView({ crmMeta, showToast }) {
     setCopiedId(link.id)
     showToast?.('Shareable link copied to clipboard!')
     setTimeout(() => setCopiedId(null), 2000)
+  }
+
+  const handleOpenQrModal = async (e, link) => {
+    e?.stopPropagation?.()
+    setQrLink(link)
+    setQrDataUrl('')
+    setQrGenerating(true)
+    try {
+      const url = getShareUrl(link.slug)
+      // High-res QR with pure white background and generous 6-module quiet-zone gap
+      const dataUrl = await QRCode.toDataURL(url, {
+        width: 1024,
+        margin: 6,
+        errorCorrectionLevel: 'H',
+        color: {
+          dark: '#0f172a',
+          light: '#ffffff',
+        },
+      })
+      setQrDataUrl(dataUrl)
+    } catch (err) {
+      showToast?.(err.message || 'Failed to generate QR code', 'error')
+    } finally {
+      setQrGenerating(false)
+    }
+  }
+
+  const handleDownloadCleanQr = () => {
+    if (!qrLink || !qrDataUrl) return
+    const safeName = String(qrLink.name || qrLink.slug || 'form')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+    // Wrap inside an extra generous pure-white quiet-zone canvas (1200x1200) so QR always has clean white spacing
+    const img = new Image()
+    img.onload = () => {
+      const size = 1200
+      const pad = 88
+      const canvas = document.createElement('canvas')
+      canvas.width = size
+      canvas.height = size
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, size, size)
+      ctx.drawImage(img, pad, pad, size - pad * 2, size - pad * 2)
+      const linkEl = document.createElement('a')
+      linkEl.href = canvas.toDataURL('image/png')
+      linkEl.download = `${safeName}_QR.png`
+      linkEl.click()
+      showToast?.('Clean white-background QR PNG downloaded!')
+    }
+    img.src = qrDataUrl
+  }
+
+  const handleDownloadPosterQr = () => {
+    if (!qrLink || !qrDataUrl) return
+    const safeName = String(qrLink.name || qrLink.slug || 'form')
+      .replace(/[^a-zA-Z0-9_-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+    const url = getShareUrl(qrLink.slug)
+    const img = new Image()
+    img.onload = () => {
+      const width = 1080
+      const height = 1320
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+
+      // Pure white background
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, width, height)
+
+      // Subtle border frame
+      ctx.strokeStyle = '#e2e8f0'
+      ctx.lineWidth = 4
+      ctx.strokeRect(36, 36, width - 72, height - 72)
+
+      // Header text
+      ctx.fillStyle = '#0f172a'
+      ctx.font = 'bold 42px system-ui, -apple-system, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText(String(qrLink.name || 'Application Form').slice(0, 38), width / 2, 130)
+
+      ctx.fillStyle = '#0369a1'
+      ctx.font = 'bold 24px system-ui, -apple-system, sans-serif'
+      ctx.fillText(
+        qrLink.formType === 'college' ? 'COLLEGE APPLICATION FORM' : 'ADMISSIONS INQUIRY FORM',
+        width / 2,
+        178
+      )
+
+      // QR Code with generous white gap around it
+      const qrSize = 780
+      const qrX = (width - qrSize) / 2
+      const qrY = 230
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(qrX - 30, qrY - 30, qrSize + 60, qrSize + 60)
+      ctx.drawImage(img, qrX, qrY, qrSize, qrSize)
+
+      // Footer instruction
+      ctx.fillStyle = '#0f172a'
+      ctx.font = 'bold 32px system-ui, -apple-system, sans-serif'
+      ctx.fillText('Scan QR Code to Apply', width / 2, 1110)
+
+      ctx.fillStyle = '#64748b'
+      ctx.font = '22px monospace'
+      ctx.fillText(url.length > 52 ? `${url.slice(0, 52)}...` : url, width / 2, 1165)
+
+      const linkEl = document.createElement('a')
+      linkEl.href = canvas.toDataURL('image/png')
+      linkEl.download = `${safeName}_QR_Poster.png`
+      linkEl.click()
+      showToast?.('Printable QR Poster PNG downloaded!')
+    }
+    img.src = qrDataUrl
+  }
+
+  const renderQrModal = () => {
+    if (!qrLink) return null
+    const shareUrl = getShareUrl(qrLink.slug)
+    return (
+      <div
+        onClick={() => setQrLink(null)}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(15, 23, 42, 0.6)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1200,
+          padding: 16,
+        }}
+      >
+        <div
+          onClick={e => e.stopPropagation()}
+          style={{
+            background: '#ffffff',
+            borderRadius: 16,
+            width: '100%',
+            maxWidth: 440,
+            padding: 22,
+            boxShadow: '0 24px 60px rgba(15, 23, 42, 0.25)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 16,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 7 }}>
+                <QrCode size={18} color="#0284c7" />
+                <span>Form QR Code</span>
+              </h3>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                {qrLink.name}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setQrLink(null)}
+              style={{
+                background: '#f8fafc',
+                border: '1px solid #cbd5e1',
+                borderRadius: 8,
+                width: 30,
+                height: 30,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                color: '#475569',
+              }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+
+          {/* Pure White Background Preview Box with Generous Quiet-Zone Gap */}
+          <div
+            style={{
+              background: '#ffffff',
+              border: '1px solid #e2e8f0',
+              borderRadius: 14,
+              padding: 24,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              boxShadow: 'inset 0 0 0 1px #f8fafc',
+            }}
+          >
+            {qrGenerating ? (
+              <div style={{ padding: '60px 20px', fontSize: 13, color: '#64748b', fontWeight: 600 }}>
+                Generating high-resolution QR...
+              </div>
+            ) : qrDataUrl ? (
+              <img
+                src={qrDataUrl}
+                alt={`QR Code for ${qrLink.name}`}
+                style={{
+                  width: 240,
+                  height: 240,
+                  display: 'block',
+                  background: '#ffffff',
+                  borderRadius: 8,
+                }}
+              />
+            ) : null}
+            <div
+              style={{
+                fontSize: 11,
+                color: '#475569',
+                wordBreak: 'break-all',
+                textAlign: 'center',
+                background: '#f8fafc',
+                padding: '6px 10px',
+                borderRadius: 8,
+                width: '100%',
+                boxSizing: 'border-box',
+              }}
+            >
+              <code>{shareUrl}</code>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button
+                type="button"
+                disabled={!qrDataUrl}
+                onClick={handleDownloadCleanQr}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  padding: '9px 12px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: '#0284c7',
+                  color: '#ffffff',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: qrDataUrl ? 'pointer' : 'not-allowed',
+                }}
+              >
+                <Download size={14} /> Clean QR (PNG)
+              </button>
+              <button
+                type="button"
+                disabled={!qrDataUrl}
+                onClick={handleDownloadPosterQr}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  padding: '9px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #1b2b6b',
+                  background: '#eff6ff',
+                  color: '#1b2b6b',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: qrDataUrl ? 'pointer' : 'not-allowed',
+                }}
+              >
+                <Download size={14} /> QR Poster (PNG)
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={e => handleCopy(e, qrLink)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                padding: '8px 12px',
+                borderRadius: 8,
+                border: '1px solid #cbd5e1',
+                background: '#ffffff',
+                color: '#334155',
+                fontWeight: 600,
+                fontSize: 12,
+                cursor: 'pointer',
+              }}
+            >
+              {copiedId === qrLink.id ? <Check size={13} color="#16a34a" /> : <Copy size={13} />}
+              {copiedId === qrLink.id ? 'Share Link Copied!' : 'Copy Share Link'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   const handleCreate = async e => {
@@ -373,6 +679,25 @@ export default function PublicLinksView({ crmMeta, showToast }) {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={e => handleOpenQrModal(e, selectedLink)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '8px 14px',
+                borderRadius: 8,
+                border: '1px solid #1b2b6b',
+                background: '#ffffff',
+                color: '#1b2b6b',
+                fontWeight: 700,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              <QrCode size={14} /> Generate QR
+            </button>
             <button
               type="button"
               onClick={e => handleCopy(e, selectedLink)}
@@ -828,6 +1153,7 @@ export default function PublicLinksView({ crmMeta, showToast }) {
             </div>
           )}
         </div>
+        {renderQrModal()}
       </div>
     )
   }
@@ -1097,7 +1423,7 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingTop: 4 }}>
                   <button
                     type="button"
                     onClick={e => handleCopy(e, link)}
@@ -1106,8 +1432,8 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
-                      padding: '8px 10px',
+                      gap: 5,
+                      padding: '8px 8px',
                       borderRadius: 8,
                       border: '1px solid #cbd5e1',
                       background: '#fff',
@@ -1118,7 +1444,28 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                     }}
                   >
                     {copiedId === link.id ? <Check size={13} color="#16a34a" /> : <Copy size={13} />}
-                    {copiedId === link.id ? 'Copied URL' : 'Copy Link'}
+                    {copiedId === link.id ? 'Copied' : 'Copy Link'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={e => handleOpenQrModal(e, link)}
+                    title="Generate downloadable QR code on white background"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 5,
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      border: '1px solid #0284c7',
+                      background: '#eff6ff',
+                      color: '#0369a1',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <QrCode size={13} /> QR
                   </button>
                   <button
                     type="button"
@@ -1131,8 +1478,8 @@ export default function PublicLinksView({ crmMeta, showToast }) {
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      gap: 6,
-                      padding: '8px 10px',
+                      gap: 5,
+                      padding: '8px 8px',
                       borderRadius: 8,
                       border: 'none',
                       background: '#0f172a',
@@ -1344,6 +1691,7 @@ export default function PublicLinksView({ crmMeta, showToast }) {
           </div>
         </div>
       )}
+      {renderQrModal()}
     </div>
   )
 }

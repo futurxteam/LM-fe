@@ -215,6 +215,20 @@ export const api = {
     })
   },
 
+  getRoleDashboardOverview: async (scope = '') => {
+    const qs = scope ? `?scope=${encodeURIComponent(scope)}` : ''
+    return await request(`/stats/role-overview${qs}`, {
+      method: 'GET',
+    })
+  },
+
+  getRoleDashboardOverview: async (scope = '') => {
+    const qs = scope ? `?scope=${encodeURIComponent(scope)}` : ''
+    return await request(`/stats/role-overview${qs}`, {
+      method: 'GET',
+    })
+  },
+
   // Meta Graph API Integration & Lead Forms
   getMetaConfig: async () => {
     return await request('/meta/config', {

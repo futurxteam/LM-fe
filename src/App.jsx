@@ -65,11 +65,7 @@ export default function App() {
 
   const handleLoginSuccess = (authenticatedUser) => {
     setUser(authenticatedUser)
-    if (authenticatedUser.role === 'admin') {
-      navigate('/dashboard', { replace: true })
-    } else {
-      navigate('/queue', { replace: true })
-    }
+    navigate('/dashboard', { replace: true })
   }
 
   const handleLogout = () => {
@@ -135,18 +131,19 @@ export default function App() {
     )
   }
 
-  // Counselor / Sales Rep Routes
+  // Counselor / Sales Rep & Group Manager Routes
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/queue" replace />} />
-      <Route path="/login" element={<Navigate to="/queue" replace />} />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/dashboard" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/queue" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/schedule" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/team" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/public-links" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/reports" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/reports/:reportSlug" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
-      <Route path="*" element={<Navigate to="/queue" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   )
 }

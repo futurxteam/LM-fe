@@ -65,15 +65,20 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
   const location = useLocation()
   const navigate = useNavigate()
 
-  // Track active route: personal queue, follow-up schedule, manager team view, public links, or sales reports
+  // Track active route: dashboard overview, personal queue, follow-up schedule, manager team view, public links, or sales reports
+  const isDashboardView = location.pathname.startsWith('/dashboard') || location.pathname === '/'
   const isTeamView = location.pathname.includes('/team')
   const isScheduleView = location.pathname.startsWith('/schedule')
   const isPublicLinksView = location.pathname.startsWith('/public-links')
   const isReportsView = location.pathname.startsWith('/reports')
+  const isManagerUser = Boolean(user?.isGroupManager || user?.role === 'manager')
   const knownLeadIdsRef = useRef(null)
   const salesReportSlug = location.pathname.startsWith('/reports/')
     ? location.pathname.replace('/reports/', '').split('/')[0]
     : ''
+  const [roleOverview, setRoleOverview] = useState(null)
+  const [roleOverviewLoading, setRoleOverviewLoading] = useState(false)
+  const [dashboardScope, setDashboardScope] = useState(() => (isManagerUser ? 'team' : 'self'))
   const [scheduleRefreshKey, setScheduleRefreshKey] = useState(0)
   const [telegramConnectUrl, setTelegramConnectUrl] = useState('')
   const [waitingTelegramLink, setWaitingTelegramLink] = useState(false)
@@ -152,12 +157,42 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
     api.getCrmMeta().then(setCrmMeta).catch(() => { })
   }, [])
 
+  const loadRoleOverview = async (scopeOverride) => {
+    const activeScope = scopeOverride || (isManagerUser ? dashboardScope : 'self')
+    setRoleOverviewLoading(true)
+    try {
+      const res = await api.getRoleDashboardOverview(activeScope)
+      if (res?.success) {
+        setRoleOverview(res)
+      }
+    } catch (err) {
+      console.error('Error loading role dashboard overview:', err)
+    } finally {
+      setRoleOverviewLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isDashboardView) {
+      loadRoleOverview(isManagerUser ? dashboardScope : 'self')
+    }
+  }, [isDashboardView, dashboardScope, isManagerUser])
+
+  const openRoleLeadFilter = nextFilter => {
+    const viewingTeam = roleOverview?.meta?.scope === 'team' || (isManagerUser && dashboardScope === 'team')
+    setStatusFilter(nextFilter)
+    setPage(1)
+    navigate(viewingTeam ? '/team' : '/queue')
+  }
+
   useEffect(() => {
     setPage(1)
   }, [location.pathname, statusFilter, searchQuery])
 
   useEffect(() => {
-    loadData(page)
+    if (!isDashboardView) {
+      loadData(page)
+    }
   }, [location.pathname, page, statusFilter, searchQuery])
 
   const isLeadAssignedToMe = lead => {
@@ -458,16 +493,27 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
         {/* Nav Items */}
         <nav className="sidebar-nav">
           <div
-            className={`nav-item ${!isTeamView && !isReportsView && !isScheduleView ? 'active' : ''}`}
+            className={`nav-item ${isDashboardView ? 'active' : ''}`}
+            onClick={() => {
+              setMobileMenuOpen(false)
+              navigate('/dashboard')
+            }}
+          >
+            <span className="nav-item-icon"><LayoutDashboard size={16} /></span>
+            <span>Dashboard Overview</span>
+          </div>
+
+          <div
+            className={`nav-item ${!isDashboardView && !isTeamView && !isReportsView && !isScheduleView && !isPublicLinksView ? 'active' : ''}`}
             onClick={() => {
               setMobileMenuOpen(false)
               navigate('/queue')
             }}
           >
-            <span className="nav-item-icon"><LayoutDashboard size={16} /></span>
+            <span className="nav-item-icon"><PhoneCall size={16} /></span>
             <span>My Outreach Queue</span>
             <span style={{ marginLeft: 'auto', background: '#0284c7', color: '#fff', fontSize: 10, padding: '2px 6px', borderRadius: 10 }}>
-              {!isTeamView && !isReportsView && !isScheduleView ? leads.length : ''}
+              {!isDashboardView && !isTeamView && !isReportsView && !isScheduleView && !isPublicLinksView ? leads.length : ''}
             </span>
           </div>
 
@@ -548,20 +594,28 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
               </button>
               <div>
                 <h1 className="page-title">
-                  {isScheduleView
-                    ? 'Next Contact & Follow-Up Schedule'
-                    : isPublicLinksView
-                      ? 'Shareable Public Form Links'
-                      : isReportsView
-                        ? 'My Performance Reports'
-                        : isTeamView
-                          ? 'My Team Leads & Shifts'
-                          : 'Admissions Outreach Queue'}
+                  {isDashboardView
+                    ? roleOverview?.meta?.scope === 'team'
+                      ? 'Team Dashboard Overview'
+                      : 'My Dashboard Overview'
+                    : isScheduleView
+                      ? 'Next Contact & Follow-Up Schedule'
+                      : isPublicLinksView
+                        ? 'Shareable Public Form Links'
+                        : isReportsView
+                          ? 'My Performance Reports'
+                          : isTeamView
+                            ? 'My Team Leads & Shifts'
+                            : 'Admissions Outreach Queue'}
                 </h1>
                 <p className="page-subtitle">
-                  {isScheduleView
-                    ? 'Daily, Next Day & Custom Date Callback Schedule'
-                    : 'Futureace Academy CRM • Instant Dialing & WhatsApp Inquiries'}
+                  {isDashboardView
+                    ? roleOverview?.meta?.scope === 'team'
+                      ? `${roleOverview?.meta?.teamName || 'My Team'} • Click any metric to inspect team leads & reports`
+                      : 'Your personal lead pipeline & business summary • Click any card for details'
+                    : isScheduleView
+                      ? 'Daily, Next Day & Custom Date Callback Schedule'
+                      : 'Futureace Academy CRM • Instant Dialing & WhatsApp Inquiries'}
                 </p>
               </div>
             </div>
@@ -618,12 +672,16 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
               <button
                 className="btn-refresh-icon"
                 onClick={() => {
-                  loadData()
+                  if (isDashboardView) {
+                    loadRoleOverview()
+                  } else {
+                    loadData()
+                  }
                   setScheduleRefreshKey(k => k + 1)
                 }}
-                title="Refresh Queue & Schedule"
+                title="Refresh Data"
               >
-                <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+                <RefreshCw size={15} className={loading || roleOverviewLoading ? 'animate-spin' : ''} />
               </button>
             </div>
           </div>
@@ -648,8 +706,416 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
               <span>{notification.message}</span>
             </div>
           )}
-          {/* Dedicated Contact Schedule View */}
-          {isScheduleView ? (
+          {/* Dedicated Dashboard Overview (Same 2-Section Layout as Admin, Scoped to Sales Rep or Manager Team) */}
+          {isDashboardView ? (
+            roleOverviewLoading && !roleOverview ? (
+              <div className="template-card">
+                <div className="data-loader-container">
+                  <div className="data-loader-spinner" />
+                  <div className="data-loader-text">Loading Dashboard Overview...</div>
+                  <div className="data-loader-sub">Computing real-time lead and business metrics</div>
+                </div>
+              </div>
+            ) : (() => {
+              const ov = roleOverview || {}
+              const isTeamScope = ov.meta?.scope === 'team'
+              const canToggle = Boolean(ov.meta?.canToggleScope)
+              const teamReps = ov.teamRepsReport || []
+              return (
+                <div>
+                  {/* Manager Scope Toggle (Only shown when Manager ALSO receives personal sales leads) */}
+                  {canToggle && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 10,
+                        marginBottom: 18,
+                        padding: '10px 14px',
+                        borderRadius: 10,
+                        background: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
+                        Dashboard View Scope:
+                        <span style={{ marginLeft: 8, fontWeight: 600, color: '#64748b' }}>
+                          {isTeamScope
+                            ? `Showing full team metrics (${ov.meta?.teamName || 'My Team'})`
+                            : 'Showing your personal assigned leads & revenue only'}
+                        </span>
+                      </div>
+                      <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 8, gap: 4 }}>
+                        <button
+                          type="button"
+                          onClick={() => setDashboardScope('team')}
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: 6,
+                            border: 'none',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            background: dashboardScope === 'team' ? '#1b2b6b' : 'transparent',
+                            color: dashboardScope === 'team' ? '#ffffff' : '#475569',
+                          }}
+                        >
+                          My Team
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDashboardScope('self')}
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: 6,
+                            border: 'none',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            background: dashboardScope === 'self' ? '#1b2b6b' : 'transparent',
+                            color: dashboardScope === 'self' ? '#ffffff' : '#475569',
+                          }}
+                        >
+                          My Own Leads
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* SECTION 1: MY LEAD DASHBOARD */}
+                  <div style={{ marginBottom: 22 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                          {isTeamScope ? 'Team Lead Dashboard' : 'My Lead Dashboard'}
+                        </h3>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 99 }}>
+                          Click any card to inspect leads
+                        </span>
+                      </div>
+                      {isManagerUser && (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/reports/status')}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#0284c7',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            padding: 0,
+                          }}
+                        >
+                          Lead Status Report <ArrowRight size={13} />
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                      {[
+                        {
+                          title: 'New Leads',
+                          value: ov.newLeadsCount || 0,
+                          color: '#7c3aed',
+                          sub: 'Fresh leads awaiting first step',
+                          info: isTeamScope
+                            ? 'Leads assigned to your team currently in NEW LEAD status.'
+                            : 'Your assigned leads currently in NEW LEAD status awaiting first outreach.',
+                          onClick: () => openRoleLeadFilter('NEW LEAD'),
+                        },
+                        {
+                          title: 'Leads Assigned',
+                          value: ov.assignedCount || 0,
+                          color: '#0284c7',
+                          sub: isTeamScope
+                            ? `Across ${teamReps.length || ov.meta?.teamMemberCount || 0} team counselors`
+                            : 'Total active leads in your queue',
+                          info: isTeamScope
+                            ? 'Total active leads assigned across your team.'
+                            : 'Total active leads assigned to you.',
+                          onClick: () => openRoleLeadFilter('All'),
+                        },
+                        {
+                          title: 'Connected Leads',
+                          value: ov.contactedCount || 0,
+                          color: '#10b981',
+                          sub: `${ov.contactRate || 0}% overall contact rate`,
+                          info: 'Assigned leads successfully connected / contacted.',
+                          onClick: () => openRoleLeadFilter('Contacted'),
+                        },
+                        {
+                          title: 'Non-Connected',
+                          value: ov.nonConnectCount || 0,
+                          color: '#f59e0b',
+                          sub: 'Ringing, busy, or unreachable',
+                          info: 'Leads currently in NON-CONNECT status awaiting retry.',
+                          onClick: () => openRoleLeadFilter('NON-CONNECT'),
+                        },
+                        {
+                          title: 'Non Prospect',
+                          value: ov.nonProspectCount || 0,
+                          color: '#64748b',
+                          sub: 'Not eligible or wrong domain',
+                          info: 'Leads marked NON PROSPECT (end of cycle).',
+                          onClick: () => openRoleLeadFilter('NON PROSPECT'),
+                        },
+                        {
+                          title: 'Hot',
+                          value: ov.hotCount || 0,
+                          color: '#dc2626',
+                          sub: 'High-intent admission prospects',
+                          info: 'Leads currently classified in HOT status.',
+                          onClick: () => openRoleLeadFilter('HOT'),
+                        },
+                        {
+                          title: 'Warm',
+                          value: ov.warmCount || 0,
+                          color: '#ea580c',
+                          sub: 'Moderate interest / follow-up',
+                          info: 'Leads currently classified in WARM status.',
+                          onClick: () => openRoleLeadFilter('WARM'),
+                        },
+                        {
+                          title: 'Cold',
+                          value: ov.coldCount || 0,
+                          color: '#2563eb',
+                          sub: 'Low urgency / future intake',
+                          info: 'Leads currently classified in COLD status.',
+                          onClick: () => openRoleLeadFilter('COLD'),
+                        },
+                      ].map(card => (
+                        <div
+                          key={card.title}
+                          className="stage-stat-card"
+                          style={{ borderLeft: `4px solid ${card.color}`, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                          onClick={card.onClick}
+                        >
+                          <div>
+                            <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                              <span>{card.title}</span>
+                              <InfoHint text={card.info} />
+                            </div>
+                            <div className="stage-stat-value" style={{ color: card.color }}>{card.value}</div>
+                          </div>
+                          <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                            <span>{card.sub}</span>
+                            <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* SECTION 2: MY BUSINESS DASHBOARD */}
+                  <div style={{ marginBottom: 22 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                          {isTeamScope ? 'Team Business Dashboard' : 'My Business Dashboard'}
+                        </h3>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#047857', background: '#ecfdf5', padding: '2px 8px', borderRadius: 99 }}>
+                          Click any card for extended report
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/reports/business')}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#059669',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          padding: 0,
+                        }}
+                      >
+                        Open Business Report <ArrowRight size={13} />
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                      <div
+                        className="stage-stat-card"
+                        style={{ borderLeft: '4px solid #4f46e5', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                        onClick={() => navigate('/reports/business')}
+                      >
+                        <div>
+                          <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                            <span>Aggregate Business</span>
+                            <InfoHint text="Unique leads across Qualified + Converted + Onboarded milestones with total Course Fees turnover." />
+                          </div>
+                          <div className="stage-stat-value" style={{ color: '#4f46e5', fontSize: 22 }}>
+                            {ov.aggregateBusinessCount || 0}
+                            <span style={{ fontSize: 13, fontWeight: 700, color: '#475569', marginLeft: 6 }}>leads</span>
+                          </div>
+                        </div>
+                        <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                          <span>Turnover: <strong>{formatINR(ov.businessTurnover || 0)}</strong></span>
+                          <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                        </div>
+                      </div>
+
+                      <div
+                        className="stage-stat-card"
+                        style={{ borderLeft: '4px solid #0284c7', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                        onClick={() => navigate(isManagerUser ? '/reports/conversion' : '/reports/business')}
+                      >
+                        <div>
+                          <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                            <span>Lead Conversion</span>
+                            <InfoHint text="Calculation: (Aggregate Business Counts ÷ Leads Assigned Counts) × 100" />
+                          </div>
+                          <div className="stage-stat-value" style={{ color: '#0284c7', fontSize: 24 }}>
+                            {ov.leadConversionRate || 0}%
+                          </div>
+                        </div>
+                        <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                          <span><strong>{ov.aggregateBusinessCount || 0}</strong> business / <strong>{ov.assignedCount || 0}</strong> assigned</span>
+                          <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                        </div>
+                      </div>
+
+                      <div
+                        className="stage-stat-card"
+                        style={{ borderLeft: '4px solid #0e7490', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                        onClick={() => navigate(isManagerUser ? '/reports/conversion' : '/reports/business')}
+                      >
+                        <div>
+                          <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                            <span>Business Conversion</span>
+                            <InfoHint text="Calculation: (Onboarded Counts ÷ Aggregate Business Counts) × 100" />
+                          </div>
+                          <div className="stage-stat-value" style={{ color: '#0e7490', fontSize: 24 }}>
+                            {ov.businessConversionRate || 0}%
+                          </div>
+                        </div>
+                        <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                          <span><strong>{ov.onboardedCount || 0}</strong> onboarded / <strong>{ov.aggregateBusinessCount || 0}</strong> business</span>
+                          <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                        </div>
+                      </div>
+
+                      <div
+                        className="stage-stat-card"
+                        style={{ borderLeft: '4px solid #10b981', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                        onClick={() => navigate(isManagerUser ? '/reports/finance' : '/reports/business')}
+                      >
+                        <div>
+                          <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
+                            <span>Sales Revenue</span>
+                            <InfoHint text="Calculation: Total Counts & Collected Revenue from Qualified + Converted + Onboarded leads." />
+                          </div>
+                          <div className="stage-stat-value" style={{ color: '#059669', fontSize: 22 }}>
+                            {formatINR(ov.salesRevenue || 0)}
+                          </div>
+                        </div>
+                        <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                          <span><strong>{ov.salesRevenueCount || 0}</strong> leads • Turnover: <strong>{formatINR(ov.businessTurnover || 0)}</strong></span>
+                          <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                        </div>
+                      </div>
+
+                      <div
+                        className="stage-stat-card"
+                        style={{ borderLeft: '4px solid #16a34a', cursor: 'pointer', background: '#f0fdf4', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+                        onClick={() => navigate(isManagerUser ? '/reports/admission-revenue' : '/reports/business')}
+                      >
+                        <div>
+                          <div className="stage-stat-title" style={{ color: '#047857', display: 'flex', alignItems: 'center' }}>
+                            <span>Admission Revenue</span>
+                            <InfoHint text="Calculation: Total Counts & Collected Revenue from Converted + Onboarded admissions." color="#047857" align="right" />
+                          </div>
+                          <div className="stage-stat-value" style={{ color: '#059669', fontSize: 22 }}>
+                            {formatINR(ov.admissionRevenue || 0)}
+                          </div>
+                        </div>
+                        <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
+                          <span><strong>{ov.admissionCount || 0}</strong> admissions • Fees: <strong>{formatINR(ov.admissionTurnover || 0)}</strong></span>
+                          <ArrowRight size={12} style={{ color: '#047857', flexShrink: 0 }} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Team Counselors Quick Snapshot (Group Manager Team View Only) */}
+                  {isTeamScope && teamReps.length > 0 && (
+                    <div className="template-card">
+                      <div className="template-card-header">
+                        <h3>My Team Counselors Quick Snapshot</h3>
+                        <button
+                          className="header-badge"
+                          style={{ cursor: 'pointer', border: 'none' }}
+                          onClick={() => navigate('/reports/counselors')}
+                        >
+                          View Detailed Leaderboard →
+                        </button>
+                      </div>
+                      <div className="template-card-body" style={{ padding: 0 }}>
+                        <table className="reps-table">
+                          <thead>
+                            <tr>
+                              <th>Counselor</th>
+                              <th>Specialty Territory</th>
+                              <th>Active (Total)</th>
+                              <th>Contacted</th>
+                              <th>Contact Rate %</th>
+                              <th style={{ color: '#047857' }}>
+                                Admission Revenue
+                                <InfoHint text="Collected revenue & fees from Converted + Onboarded admissions." color="#047857" align="right" />
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {teamReps.map(rep => (
+                              <tr key={rep.id}>
+                                <td>
+                                  <div style={{ display: 'flex', alignItems: 'center' }}>
+                                    <span className="rep-avatar">{rep.avatar}</span>
+                                    <div style={{ fontWeight: 600 }}>{rep.name}</div>
+                                  </div>
+                                </td>
+                                <td style={{ fontSize: 12, color: '#475569' }}>{rep.specialty}</td>
+                                <td>
+                                  <span style={{ fontWeight: 800, color: '#047857', fontSize: 14 }}>
+                                    {rep.activeCount ?? 0}
+                                  </span>
+                                  <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, marginLeft: 5 }}>
+                                    ({rep.totalAssigned || 0})
+                                  </span>
+                                </td>
+                                <td style={{ color: '#166534', fontWeight: 600 }}>{rep.contactedCount || 0}</td>
+                                <td>
+                                  <span style={{ fontWeight: 700, color: '#10b981' }}>{rep.contactRate || 0}%</span>
+                                </td>
+                                <td style={{ fontSize: 12 }}>
+                                  <div style={{ fontWeight: 800, color: '#059669' }}>
+                                    {formatINR(rep.admissionRevenue || 0)}
+                                  </div>
+                                  <div style={{ fontSize: 11, color: '#64748b' }}>
+                                    {rep.admissionCount || 0} adm. • Fees: {formatINR(rep.admissionTurnover || 0)}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })()
+          ) : isScheduleView ? (
             <FollowupScheduleView
               isAdmin={false}
               currentUser={user}
@@ -1366,7 +1832,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                 </div>
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {['All', 'Not Contacted', 'Contacted', 'NON-CONNECT'].map(st => (
+                  {['All', 'NEW LEAD', 'Not Contacted', 'Contacted', 'NON-CONNECT', 'NON PROSPECT', 'HOT', 'WARM', 'COLD'].map(st => (
                     <button
                       key={st}
                       onClick={() => setStatusFilter(st)}
@@ -1381,7 +1847,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                         color: statusFilter === st ? '#ffffff' : '#475569',
                       }}
                     >
-                      {st === 'NON-CONNECT' ? 'Non-Connected' : st}
+                      {st === 'NON-CONNECT' ? 'Non-Connected' : st === 'Contacted' ? 'Connected' : st}
                     </button>
                   ))}
                 </div>
