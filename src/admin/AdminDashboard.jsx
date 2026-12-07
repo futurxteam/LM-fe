@@ -1725,6 +1725,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   const hotCount = stats?.hotCount || 0
   const warmCount = stats?.warmCount || 0
   const coldCount = stats?.coldCount || 0
+  const lostCount = stats?.lostCount || 0
   const aggregateBusinessCount = stats?.aggregateBusinessCount || 0
   const leadConversionRate = stats?.leadConversionRate || 0
   const businessConversionRate = stats?.businessConversionRate || 0
@@ -2136,6 +2137,14 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                         sub: 'Low urgency / future intake',
                         info: 'Assigned leads currently classified in COLD status.',
                         onClick: () => openLeadFilterView('COLD'),
+                      },
+                      {
+                        title: 'Lost',
+                        value: lostCount,
+                        color: '#991b1b',
+                        sub: 'Declined / lost pool',
+                        info: 'Assigned leads currently marked LOST (recyclable or cycle-ended).',
+                        onClick: () => openLeadFilterView('LOST'),
                       },
                     ].map(card => (
                       <div

@@ -889,6 +889,20 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                           info: 'Leads currently classified in COLD status.',
                           onClick: () => openRoleLeadFilter('COLD'),
                         },
+                        {
+                          title: 'Lost',
+                          value: ov.lostCount || 0,
+                          color: '#991b1b',
+                          sub: 'Declined / lost pool',
+                          info: isTeamScope
+                            ? 'Team leads currently marked LOST (moved to Lost Pool).'
+                            : 'Your leads marked LOST (moved to Lost Pool).',
+                          onClick: () => {
+                            if (user?.isGroupManager || user?.role === 'manager') {
+                              navigate('/reports/recycle')
+                            }
+                          },
+                        },
                       ].map(card => (
                         <div
                           key={card.title}
