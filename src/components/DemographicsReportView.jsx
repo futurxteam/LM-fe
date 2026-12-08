@@ -16,7 +16,7 @@ import {
 import { api } from '../api'
 
 export default function DemographicsReportView({ showToast }) {
-  const [period, setPeriod] = useState('till_date')
+  const [period, setPeriod] = useState('current_month')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [source, setSource] = useState('All')

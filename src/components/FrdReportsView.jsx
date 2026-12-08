@@ -34,7 +34,7 @@ export default function FrdReportsView({
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState(null)
 
-  const [period, setPeriod] = useState('till_date') // 'current_month' | 'till_date' | 'custom'
+  const [period, setPeriod] = useState('current_month') // 'current_month' | 'till_date' | 'custom'
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [dateBasis, setDateBasis] = useState('assignedAt') // 'assignedAt' | 'createdAt' | 'updatedAt'

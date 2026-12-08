@@ -89,6 +89,7 @@ import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
 import AdmissionRevenueReportView from '../components/AdmissionRevenueReportView'
+import IncentiveReportView from '../components/IncentiveReportView'
 import InfoHint from '../components/InfoHint'
 import { getStatusBadgeStyle, getHeatBadgeStyle, LEAD_STATUSES, formatINR } from '../constants/leadLifecycle'
 
@@ -162,6 +163,15 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   const [masterLeads, setMasterLeads] = useState([])
   const [salesReps, setSalesReps] = useState([])
   const [stats, setStats] = useState(null)
+  const [dashPeriod, setDashPeriod] = useState('current_month') // 'current_month' | 'till_date' | 'custom'
+  const [dashFromDate, setDashFromDate] = useState('')
+  const [dashToDate, setDashToDate] = useState('')
+  const [masterPeriod, setMasterPeriod] = useState('current_month') // 'current_month' | 'till_date' | 'custom'
+  const [masterFromDate, setMasterFromDate] = useState('')
+  const [masterToDate, setMasterToDate] = useState('')
+  const [eligibleLeadsPopup, setEligibleLeadsPopup] = useState(null) // { name, eligibleAmount, leads: [] }
+  const [expandedEligibleLeadId, setExpandedEligibleLeadId] = useState(null)
+  const [progressLeadsPopup, setProgressLeadsPopup] = useState(null) // { name, isTeamSnapshot, progressPct, leads: [] }
   const [loading, setLoading] = useState(true)
 
   // Master List & System Pool Backend Pagination ('20' | '30' | '50' | '100')
@@ -433,11 +443,12 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   // Load master list whenever page, pageSize or filters change
   useEffect(() => {
     if (activeTab === 'all-leads') {
+      if (masterPeriod === 'custom' && (!masterFromDate || !masterToDate)) return
       setSelectedMasterLeadIds([])
       setSelectEntireMaster(false)
       loadMasterLeads(page, pageSize)
     }
-  }, [page, pageSize, statusFilter, qualFilter, searchQuery, activeTab])
+  }, [page, pageSize, statusFilter, qualFilter, searchQuery, masterPeriod, masterFromDate, masterToDate, activeTab])
 
   // Reload System Pool when poolPage or poolSearch changes
   useEffect(() => {
@@ -448,14 +459,29 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
     }
   }, [poolPage, poolSearch])
 
+  // Reload overview stats when Dashboard date filter changes
+  useEffect(() => {
+    if (activeTab !== 'dashboard') return
+    if (dashPeriod === 'custom' && (!dashFromDate || !dashToDate)) return
+    loadOverviewData(false, poolPage, poolSearch, {
+      period: dashPeriod,
+      fromDate: dashPeriod === 'custom' ? dashFromDate : '',
+      toDate: dashPeriod === 'custom' ? dashToDate : '',
+    })
+  }, [dashPeriod, dashFromDate, dashToDate])
+
   // Overview loader (Backend-paginated System Pool)
   const loadOverviewData = async (
     isBackgroundPoll = false,
     targetPoolPage = poolPage,
-    targetPoolSearch = poolSearch
+    targetPoolSearch = poolSearch,
+    periodOverride = null
   ) => {
     if (!isBackgroundPoll) setLoading(true)
     try {
+      const effectivePeriod = periodOverride?.period || dashPeriod
+      const effectiveFrom = periodOverride?.fromDate !== undefined ? periodOverride.fromDate : (effectivePeriod === 'custom' ? dashFromDate : '')
+      const effectiveTo = periodOverride?.toDate !== undefined ? periodOverride.toDate : (effectivePeriod === 'custom' ? dashToDate : '')
       const [poolData, repsData, statsData] = await Promise.all([
         api.getLeads({
           poolOnly: true,
@@ -464,7 +490,11 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
           search: targetPoolSearch && targetPoolSearch.trim() ? targetPoolSearch.trim() : undefined,
         }),
         api.getSalesReps(),
-        api.getStats(),
+        api.getStats({
+          period: effectivePeriod,
+          fromDate: effectiveFrom,
+          toDate: effectiveTo,
+        }),
       ])
 
       const list = Array.isArray(poolData) ? poolData : (poolData?.leads || [])
@@ -515,6 +545,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
         status: statusFilter !== 'All' ? statusFilter : undefined,
         qualification: qualFilter !== 'All' ? qualFilter : undefined,
         search: searchQuery.trim() || undefined,
+        period: masterPeriod,
+        fromDate: masterPeriod === 'custom' ? masterFromDate : undefined,
+        toDate: masterPeriod === 'custom' ? masterToDate : undefined,
         page: targetPage,
         limit: limitNum,
       }
@@ -1739,6 +1772,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
 
   const openLeadFilterView = nextFilter => {
     setStatusFilter(nextFilter)
+    setMasterPeriod(dashPeriod)
+    setMasterFromDate(dashFromDate)
+    setMasterToDate(dashToDate)
     setPage(1)
     setActiveTab('all-leads')
   }
@@ -2041,6 +2077,73 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                   </div>
                 )}
 
+                {/* Dashboard Date Filter Bar (Default: Current Month) */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    background: '#fff',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: 10,
+                    padding: '10px 14px',
+                    marginBottom: 16,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                      <Calendar size={14} color="#0284c7" /> Period:
+                    </span>
+                    {[
+                      { id: 'current_month', label: 'Current Month' },
+                      { id: 'till_date', label: 'Till Now' },
+                      { id: 'custom', label: 'Custom Range' },
+                    ].map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setDashPeriod(opt.id)}
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: 7,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          border: dashPeriod === opt.id ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                          background: dashPeriod === opt.id ? '#0284c7' : '#f8fafc',
+                          color: dashPeriod === opt.id ? '#fff' : '#334155',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                    {dashPeriod === 'custom' && (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <input
+                          type="date"
+                          value={dashFromDate}
+                          onChange={e => setDashFromDate(e.target.value)}
+                          style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
+                        />
+                        <span style={{ fontSize: 12, color: '#64748b' }}>to</span>
+                        <input
+                          type="date"
+                          value={dashToDate}
+                          onChange={e => setDashToDate(e.target.value)}
+                          style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11, color: '#64748b' }}>
+                    {stats?.periodMeta?.label && (
+                      <span>Showing: <strong style={{ color: '#0f172a' }}>{stats.periodMeta.label}</strong></span>
+                    )}
+                  </div>
+                </div>
+
                 {/* SECTION 1: MY LEAD DASHBOARD */}
                 <div style={{ marginBottom: 22 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
@@ -2308,32 +2411,52 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                 <div className="template-card">
                   <div className="template-card-header">
                     <h3>Sales Representatives Quick Snapshot</h3>
-                    <button
-                      className="header-badge"
-                      style={{ cursor: 'pointer', border: 'none' }}
-                      onClick={() => navigate('/reports/counselors')}
-                    >
-                      View Detailed Leaderboard →
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="header-badge"
+                        style={{ cursor: 'pointer', border: 'none', background: '#059669', color: '#fff' }}
+                        onClick={() => navigate('/reports/incentives')}
+                      >
+                        Incentive Report →
+                      </button>
+                      <button
+                        type="button"
+                        className="header-badge"
+                        style={{ cursor: 'pointer', border: 'none' }}
+                        onClick={() => navigate('/reports/counselors')}
+                      >
+                        View Detailed Leaderboard →
+                      </button>
+                    </div>
                   </div>
-                  <div className="template-card-body" style={{ padding: 0 }}>
+                  <div className="template-card-body" style={{ padding: 0, overflowX: 'auto' }}>
                     <table className="reps-table">
                       <thead>
                         <tr>
-                          <th>Counselor</th>
-                          <th>Specialty Territory</th>
+                          <th>Counselor / Manager</th>
+                          <th>Specialty / Team</th>
                           <th>Active (Total)</th>
                           <th>Contacted</th>
                           <th>Contact Rate %</th>
                           <th style={{ color: '#047857' }}>
-                            Admission Revenue
-                            <InfoHint text="Collected revenue & fees from Converted + Onboarded admissions." color="#047857" align="right" />
+                            Eligible Amt
+                            <InfoHint text={`Collected this period from leads >= ${formatINR(stats?.incentiveConfig?.thresholdAmount ?? 10000)}.`} color="#047857" align="right" />
+                          </th>
+                          <th style={{ color: '#4f46e5' }}>
+                            Incentive
+                            <InfoHint text={`Sales: ${stats?.incentiveConfig?.salesCommissionPct ?? 10}% • Manager Team: ${stats?.incentiveConfig?.managerCommissionPct ?? 5}% (resets monthly).`} color="#4f46e5" align="right" />
+                          </th>
+                          <th>
+                            Progress %
+                            <InfoHint text="Click to see all leads that can be completed to reach the incentive threshold." align="right" />
                           </th>
                         </tr>
                       </thead>
                       <tbody>
-                        {salesReps.map(rep => {
-                          const repStat = (stats?.repsReport || []).find(r => String(r.id) === String(rep.id))
+                        {(stats?.repsReport?.length ? stats.repsReport : salesReps).map(rep => {
+                          const liveRep = salesReps.find(r => String(r.id) === String(rep.id))
+                          const pct = rep.progressPct ?? 0
                           return (
                             <tr key={rep.id}>
                               <td>
@@ -2345,22 +2468,81 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                               <td style={{ fontSize: 12, color: '#475569' }}>{rep.specialty}</td>
                               <td>
                                 <span style={{ fontWeight: 800, color: '#047857', fontSize: 14 }}>
-                                  {rep.activeCount ?? 0}
+                                  {rep.activeCount ?? liveRep?.activeCount ?? 0}
                                 </span>
                                 <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, marginLeft: 5 }}>
-                                  ({rep.totalAssigned || 0})
+                                  ({rep.assignedCount ?? liveRep?.totalAssigned ?? 0})
                                 </span>
                               </td>
                               <td style={{ color: '#166534', fontWeight: 600 }}>{rep.contactedCount || 0}</td>
                               <td>
                                 <span style={{ fontWeight: 700, color: '#10b981' }}>{rep.contactRate || 0}%</span>
                               </td>
-                              <td style={{ fontSize: 12 }}>
-                                <div style={{ fontWeight: 800, color: '#059669' }}>
-                                  {formatINR(repStat?.admissionRevenue || 0)}
+                              <td
+                                style={{ fontSize: 12, cursor: 'pointer' }}
+                                onClick={() => {
+                                  setExpandedEligibleLeadId(null)
+                                  setEligibleLeadsPopup({
+                                    name: rep.name,
+                                    eligibleAmount: rep.eligibleAmount || 0,
+                                    leads: rep.eligibleLeadsList || [],
+                                  })
+                                }}
+                                title="Click to view eligible leads, paid dates, and amounts"
+                              >
+                                <div style={{ fontWeight: 800, color: '#059669', textDecoration: 'underline', textUnderlineOffset: 2 }}>
+                                  {formatINR(rep.eligibleAmount || 0)}
                                 </div>
                                 <div style={{ fontSize: 11, color: '#64748b' }}>
-                                  {repStat?.admissionCount || 0} adm. • Fees: {formatINR(repStat?.admissionTurnover || 0)}
+                                  {rep.eligibleLeadsCount || 0} eligible • {rep.admissionCount || 0} adm.
+                                </div>
+                              </td>
+                              <td style={{ fontSize: 12 }}>
+                                <div style={{ fontWeight: 800, color: '#4f46e5' }}>
+                                  {formatINR(rep.totalCommissionEarned ?? rep.commissionEarned ?? 0)}
+                                </div>
+                                {rep.isTeamSnapshot ? (
+                                  <div style={{ fontSize: 10, color: '#6366f1', fontWeight: 600 }}>
+                                    {stats?.incentiveConfig?.managerCommissionPct ?? 5}% Team Incentive
+                                  </div>
+                                ) : rep.managerCommissionEarned > 0 ? (
+                                  <div style={{ fontSize: 10, color: '#6366f1' }}>
+                                    Own {formatINR(rep.commissionEarned || 0)} + Team {formatINR(rep.managerCommissionEarned)}
+                                  </div>
+                                ) : null}
+                              </td>
+                              <td
+                                style={{ minWidth: 135, cursor: 'pointer' }}
+                                onClick={() =>
+                                  setProgressLeadsPopup({
+                                    name: rep.name,
+                                    isTeamSnapshot: Boolean(rep.isTeamSnapshot || rep.isGroupManager),
+                                    progressPct: pct,
+                                    eligibleLeadsCount: rep.eligibleLeadsCount || 0,
+                                    leads: rep.completableLeadsList || [],
+                                  })
+                                }
+                                title="Click to view leads that can be completed to reach incentive"
+                              >
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, marginBottom: 3 }}>
+                                  <span style={{ color: pct >= 100 ? '#15803d' : '#0284c7' }}>{pct}%</span>
+                                  <span style={{ color: '#64748b', fontWeight: 500, fontSize: 10 }}>
+                                    {rep.remainingToNextUnlock > 0 && rep.inProgressLeadsCount > 0
+                                      ? `${formatINR(rep.remainingToNextUnlock)} left`
+                                      : pct >= 100
+                                        ? 'Unlocked'
+                                        : '—'}
+                                  </span>
+                                </div>
+                                <div style={{ height: 6, background: '#e2e8f0', borderRadius: 99, overflow: 'hidden' }}>
+                                  <div
+                                    style={{
+                                      height: '100%',
+                                      width: `${pct}%`,
+                                      background: pct >= 100 ? '#16a34a' : '#0284c7',
+                                      borderRadius: 99,
+                                    }}
+                                  />
                                 </div>
                               </td>
                             </tr>
@@ -2370,6 +2552,410 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                     </table>
                   </div>
                 </div>
+
+                {/* Eligible Leads Breakdown Popup Modal (on clicking Eligible Amt in Quick Snapshot) */}
+                {eligibleLeadsPopup && (
+                  <div
+                    className="modal-overlay"
+                    style={{ zIndex: 1300 }}
+                    onClick={() => {
+                      setEligibleLeadsPopup(null)
+                      setExpandedEligibleLeadId(null)
+                    }}
+                  >
+                    <div
+                      className="modal-card"
+                      style={{ maxWidth: 660, width: '95%', maxHeight: '84vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <div className="modal-header" style={{ background: '#0f172a', color: '#fff', padding: '12px 16px' }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
+                            Eligible Leads — {eligibleLeadsPopup.name}
+                          </h3>
+                          <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>
+                            Total Eligible Amt: <strong>{formatINR(eligibleLeadsPopup.eligibleAmount)}</strong> ({eligibleLeadsPopup.leads.length} lead{eligibleLeadsPopup.leads.length === 1 ? '' : 's'}) • Click a lead to view all transactions
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEligibleLeadsPopup(null)
+                            setExpandedEligibleLeadId(null)
+                          }}
+                          style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: 4 }}
+                        >
+                          <X size={18} />
+                        </button>
+                      </div>
+                      <div style={{ padding: 0, overflowY: 'auto', flex: 1 }}>
+                        {eligibleLeadsPopup.leads.length === 0 ? (
+                          <div style={{ padding: 28, textAlign: 'center', color: '#64748b', fontSize: 13 }}>
+                            No eligible leads (≥ {formatINR(stats?.incentiveConfig?.thresholdAmount ?? 10000)}) recorded in this period.
+                          </div>
+                        ) : (
+                          <table className="leads-table" style={{ width: '100%' }}>
+                            <thead>
+                              <tr>
+                                <th>Lead</th>
+                                <th>Paid Date</th>
+                                <th style={{ textAlign: 'right' }}>Paid Amount</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {eligibleLeadsPopup.leads.map(l => {
+                                const isExpanded = expandedEligibleLeadId === l.leadId
+                                const txns = Array.isArray(l.transactions) ? l.transactions : []
+                                const effectiveFee = l.agreedAmount != null ? l.agreedAmount : l.courseFees
+                                return (
+                                  <React.Fragment key={l.leadId}>
+                                    <tr
+                                      onClick={() =>
+                                        setExpandedEligibleLeadId(prev => (prev === l.leadId ? null : l.leadId))
+                                      }
+                                      style={{
+                                        cursor: 'pointer',
+                                        background: isExpanded ? '#f8fafc' : undefined,
+                                        transition: 'background 0.15s',
+                                      }}
+                                      title="Click to show all transaction details"
+                                    >
+                                      <td>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                          <span style={{ fontSize: 11, color: '#64748b', width: 12, display: 'inline-block' }}>
+                                            {isExpanded ? '▾' : '▸'}
+                                          </span>
+                                          <div>
+                                            <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                                              {l.fullName}
+                                              <span
+                                                style={{
+                                                  marginLeft: 6,
+                                                  fontSize: 10,
+                                                  fontWeight: 600,
+                                                  color: '#4f46e5',
+                                                  background: '#eef2ff',
+                                                  padding: '1px 6px',
+                                                  borderRadius: 99,
+                                                }}
+                                              >
+                                                {txns.length} txn{txns.length === 1 ? '' : 's'}
+                                              </span>
+                                            </div>
+                                            <div style={{ fontSize: 11, color: '#64748b' }}>
+                                              {l.phone}
+                                              {l.assignedRepName ? ` • ${l.assignedRepName}` : ''}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </td>
+                                      <td style={{ fontSize: 12, color: '#475569', whiteSpace: 'nowrap' }}>
+                                        {l.lastPaidDate
+                                          ? new Date(l.lastPaidDate).toLocaleDateString('en-IN', {
+                                              day: '2-digit',
+                                              month: 'short',
+                                              year: 'numeric',
+                                            })
+                                          : '—'}
+                                      </td>
+                                      <td style={{ textAlign: 'right', fontWeight: 800, color: '#059669' }}>
+                                        {formatINR(l.periodPaid)}
+                                      </td>
+                                    </tr>
+                                    {isExpanded && (
+                                      <tr>
+                                        <td colSpan={3} style={{ padding: '10px 14px 14px 28px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                                          <div
+                                            style={{
+                                              display: 'flex',
+                                              flexWrap: 'wrap',
+                                              gap: 12,
+                                              fontSize: 11,
+                                              color: '#334155',
+                                              background: '#fff',
+                                              border: '1px solid #e2e8f0',
+                                              borderRadius: 8,
+                                              padding: '8px 12px',
+                                              marginBottom: 8,
+                                            }}
+                                          >
+                                            {l.courseProgram && (
+                                              <div>
+                                                <span style={{ color: '#64748b' }}>Program: </span>
+                                                <strong>{l.courseProgram}</strong>
+                                              </div>
+                                            )}
+                                            {effectiveFee != null && (
+                                              <div>
+                                                <span style={{ color: '#64748b' }}>Agreed Fee: </span>
+                                                <strong>{formatINR(effectiveFee)}</strong>
+                                              </div>
+                                            )}
+                                            <div>
+                                              <span style={{ color: '#64748b' }}>Total Paid: </span>
+                                              <strong style={{ color: '#0f172a' }}>{formatINR(l.lifetimePaid ?? l.periodPaid)}</strong>
+                                            </div>
+                                            <div>
+                                              <span style={{ color: '#64748b' }}>This Period: </span>
+                                              <strong style={{ color: '#059669' }}>{formatINR(l.periodPaid)}</strong>
+                                            </div>
+                                            {l.balanceDue != null && (
+                                              <div>
+                                                <span style={{ color: '#64748b' }}>Balance: </span>
+                                                <strong style={{ color: l.balanceDue > 0 ? '#d97706' : '#059669' }}>
+                                                  {formatINR(l.balanceDue)}
+                                                </strong>
+                                              </div>
+                                            )}
+                                          </div>
+
+                                          {txns.length === 0 ? (
+                                            <div style={{ fontSize: 12, color: '#64748b', padding: '6px 4px' }}>
+                                              No itemized transaction records found.
+                                            </div>
+                                          ) : (
+                                            <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden', background: '#fff' }}>
+                                              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+                                                <thead>
+                                                  <tr style={{ background: '#f1f5f9', color: '#475569', textAlign: 'left' }}>
+                                                    <th style={{ padding: '6px 10px', fontWeight: 700 }}>Date</th>
+                                                    <th style={{ padding: '6px 10px', fontWeight: 700 }}>Mode</th>
+                                                    <th style={{ padding: '6px 10px', fontWeight: 700 }}>Ref / Note</th>
+                                                    <th style={{ padding: '6px 10px', fontWeight: 700 }}>Recorded By</th>
+                                                    <th style={{ padding: '6px 10px', fontWeight: 700, textAlign: 'right' }}>Amount</th>
+                                                  </tr>
+                                                </thead>
+                                                <tbody>
+                                                  {txns.map((t, idx) => (
+                                                    <tr
+                                                      key={t.id || idx}
+                                                      style={{
+                                                        borderTop: idx > 0 ? '1px solid #f1f5f9' : 'none',
+                                                        background: t.inPeriod ? '#ffffff' : '#f8fafc',
+                                                      }}
+                                                    >
+                                                      <td style={{ padding: '7px 10px', whiteSpace: 'nowrap', color: '#334155' }}>
+                                                        <div>
+                                                          {t.receiptDate
+                                                            ? new Date(t.receiptDate).toLocaleDateString('en-IN', {
+                                                                day: '2-digit',
+                                                                month: 'short',
+                                                                year: 'numeric',
+                                                              })
+                                                            : '—'}
+                                                        </div>
+                                                        <span
+                                                          style={{
+                                                            display: 'inline-block',
+                                                            marginTop: 2,
+                                                            fontSize: 9.5,
+                                                            fontWeight: 700,
+                                                            padding: '1px 5px',
+                                                            borderRadius: 4,
+                                                            background: t.inPeriod ? '#dcfce7' : '#e2e8f0',
+                                                            color: t.inPeriod ? '#166534' : '#475569',
+                                                          }}
+                                                        >
+                                                          {t.inPeriod ? 'In Period' : 'Other Period'}
+                                                        </span>
+                                                      </td>
+                                                      <td style={{ padding: '7px 10px', color: '#334155', fontWeight: 600 }}>
+                                                        {t.paymentMode || '—'}
+                                                      </td>
+                                                      <td style={{ padding: '7px 10px', color: '#475569' }}>
+                                                        {t.referenceNo && (
+                                                          <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#0f172a' }}>
+                                                            {t.referenceNo}
+                                                          </div>
+                                                        )}
+                                                        {t.note && <div style={{ fontSize: 11, color: '#64748b' }}>{t.note}</div>}
+                                                        {!t.referenceNo && !t.note && <span style={{ color: '#94a3b8' }}>—</span>}
+                                                      </td>
+                                                      <td style={{ padding: '7px 10px', color: '#475569' }}>
+                                                        {t.recordedBy || 'System'}
+                                                      </td>
+                                                      <td
+                                                        style={{
+                                                          padding: '7px 10px',
+                                                          textAlign: 'right',
+                                                          fontWeight: 800,
+                                                          color: t.inPeriod ? '#059669' : '#64748b',
+                                                          whiteSpace: 'nowrap',
+                                                        }}
+                                                      >
+                                                        {formatINR(t.amount)}
+                                                      </td>
+                                                    </tr>
+                                                  ))}
+                                                </tbody>
+                                              </table>
+                                            </div>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </React.Fragment>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        )}
+                      </div>
+                      <div className="modal-footer" style={{ padding: '10px 16px', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="btn-pulse-secondary"
+                          onClick={() => {
+                            setEligibleLeadsPopup(null)
+                            setExpandedEligibleLeadId(null)
+                          }}
+                        >
+                          Close
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Progress / Leads Completable to Reach Incentive Popup Modal */}
+                {progressLeadsPopup && (
+                  <div
+                    className="modal-overlay"
+                    style={{ zIndex: 1300 }}
+                    onClick={() => setProgressLeadsPopup(null)}
+                  >
+                    <div
+                      className="modal-card"
+                      style={{ maxWidth: 660, width: '95%', maxHeight: '84vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <div className="modal-header" style={{ background: '#0f172a', color: '#fff', padding: '12px 16px' }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
+                            Leads to Complete for Incentive — {progressLeadsPopup.name}
+                          </h3>
+                          <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>
+                            Threshold: <strong>{formatINR(stats?.incentiveConfig?.thresholdAmount ?? 10000)}</strong> collected in this period • {progressLeadsPopup.leads.length} lead{progressLeadsPopup.leads.length === 1 ? '' : 's'} in pipeline to unlock
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setProgressLeadsPopup(null)}
+                          style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: 4 }}
+                        >
+                          <X size={18} />
+                        </button>
+                      </div>
+                      <div style={{ padding: 0, overflowY: 'auto', flex: 1 }}>
+                        {progressLeadsPopup.leads.length === 0 ? (
+                          <div style={{ padding: 28, textAlign: 'center', color: '#64748b', fontSize: 13 }}>
+                            <div style={{ fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                              No pending business leads below {formatINR(stats?.incentiveConfig?.thresholdAmount ?? 10000)} right now.
+                            </div>
+                            <div style={{ fontSize: 12 }}>
+                              Move qualified leads into business stages and collect at least{' '}
+                              <strong>{formatINR(stats?.incentiveConfig?.thresholdAmount ?? 10000)}</strong> in this period to unlock incentive.
+                            </div>
+                          </div>
+                        ) : (
+                          <table className="leads-table" style={{ width: '100%' }}>
+                            <thead>
+                              <tr>
+                                <th>Lead</th>
+                                <th>Paid This Period</th>
+                                <th style={{ minWidth: 165 }}>Progress &amp; Needed</th>
+                                <th style={{ textAlign: 'right' }}>Unlock Incentive</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {progressLeadsPopup.leads.map(l => {
+                                const lPct = Math.min(100, Math.max(0, Number(l.progressPct) || 0))
+                                const threshold = stats?.incentiveConfig?.thresholdAmount ?? 10000
+                                return (
+                                  <tr key={l.leadId}>
+                                    <td>
+                                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{l.fullName}</div>
+                                      <div style={{ fontSize: 11, color: '#64748b' }}>
+                                        {l.phone}
+                                        {l.assignedRepName ? ` • ${l.assignedRepName}` : ''}
+                                      </div>
+                                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 3 }}>
+                                        {l.leadStatus && (
+                                          <span
+                                            style={{
+                                              fontSize: 9.5,
+                                              fontWeight: 700,
+                                              padding: '1px 6px',
+                                              borderRadius: 4,
+                                              background: '#eff6ff',
+                                              color: '#1d4ed8',
+                                            }}
+                                          >
+                                            {l.leadStatus}
+                                          </span>
+                                        )}
+                                        {l.courseProgram && (
+                                          <span style={{ fontSize: 10.5, color: '#475569' }}>{l.courseProgram}</span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td style={{ whiteSpace: 'nowrap' }}>
+                                      <div style={{ fontWeight: 800, color: '#0f172a', fontSize: 12.5 }}>
+                                        {formatINR(l.periodPaid)}
+                                        <span style={{ fontWeight: 500, color: '#64748b', fontSize: 11 }}>
+                                          {' '}/ {formatINR(threshold)}
+                                        </span>
+                                      </div>
+                                      {l.lifetimePaid > l.periodPaid && (
+                                        <div style={{ fontSize: 10, color: '#64748b' }}>
+                                          All-time: {formatINR(l.lifetimePaid)}
+                                        </div>
+                                      )}
+                                      {l.balanceDue != null && (
+                                        <div style={{ fontSize: 10, color: '#d97706' }}>
+                                          Fee balance: {formatINR(l.balanceDue)}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, marginBottom: 4 }}>
+                                        <span style={{ color: '#0284c7' }}>{lPct}%</span>
+                                        <span style={{ color: '#b45309' }}>
+                                          {formatINR(l.remainingToUnlock)} more needed
+                                        </span>
+                                      </div>
+                                      <div style={{ height: 7, background: '#e2e8f0', borderRadius: 99, overflow: 'hidden' }}>
+                                        <div
+                                          style={{
+                                            height: '100%',
+                                            width: `${lPct}%`,
+                                            background: lPct >= 60 ? '#0284c7' : '#f59e0b',
+                                            borderRadius: 99,
+                                          }}
+                                        />
+                                      </div>
+                                    </td>
+                                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                      <div style={{ fontWeight: 800, color: '#4f46e5', fontSize: 13 }}>
+                                        +{formatINR(l.potentialUnlockIncentive || 0)}
+                                      </div>
+                                      <div style={{ fontSize: 10, color: '#64748b' }}>on unlock</div>
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        )}
+                      </div>
+                      <div className="modal-footer" style={{ padding: '10px 16px', justifyContent: 'flex-end' }}>
+                        <button type="button" className="btn-pulse-secondary" onClick={() => setProgressLeadsPopup(null)}>
+                          Close
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )
           )}
@@ -2842,6 +3428,80 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
               ======================================================== */}
           {activeTab === 'all-leads' && (
             <div>
+              {/* Date Period Filter Bar (Default: Current Month, matches Dashboard Overview) */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                  background: '#fff',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: 10,
+                  padding: '10px 14px',
+                  marginBottom: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Calendar size={14} color="#0284c7" /> Period:
+                  </span>
+                  {[
+                    { id: 'current_month', label: 'Current Month' },
+                    { id: 'till_date', label: 'Till Now' },
+                    { id: 'custom', label: 'Custom Range' },
+                  ].map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setMasterPeriod(opt.id)
+                        setPage(1)
+                      }}
+                      style={{
+                        padding: '5px 12px',
+                        borderRadius: 7,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: masterPeriod === opt.id ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                        background: masterPeriod === opt.id ? '#0284c7' : '#f8fafc',
+                        color: masterPeriod === opt.id ? '#fff' : '#334155',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                  {masterPeriod === 'custom' && (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <input
+                        type="date"
+                        value={masterFromDate}
+                        onChange={e => {
+                          setMasterFromDate(e.target.value)
+                          setPage(1)
+                        }}
+                        style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
+                      />
+                      <span style={{ fontSize: 12, color: '#64748b' }}>to</span>
+                      <input
+                        type="date"
+                        value={masterToDate}
+                        onChange={e => {
+                          setMasterToDate(e.target.value)
+                          setPage(1)
+                        }}
+                        style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div style={{ fontSize: 11, color: '#64748b' }}>
+                  Showing: <strong style={{ color: '#0f172a' }}>{masterPeriod === 'current_month' ? 'Current Month' : masterPeriod === 'till_date' ? 'Till Now' : `${masterFromDate || '...'} to ${masterToDate || '...'}`}</strong>
+                </div>
+              </div>
+
               {/* Search & Filters */}
               <div className="pool-action-bar">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 260 }}>
@@ -3576,6 +4236,15 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       Icon: Clock,
                     },
                     {
+                      slug: 'incentives',
+                      title: 'Monthly Incentive Report',
+                      desc: 'Monthly receipt-based incentive payouts: Sales Advisor (10%) & Group Manager Team (5%) on leads collecting ≥ threshold in the month.',
+                      color: '#059669',
+                      bg: '#ecfdf5',
+                      badge: 'Incentives',
+                      Icon: IndianRupee,
+                    },
+                    {
                       slug: 'referrals',
                       title: 'Referral Intelligence & Demographics',
                       desc: 'Track student, alumni, and lead referral sources, demographic breakdowns by course and date, leaderboard, and conversion revenue.',
@@ -3691,6 +4360,12 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
             ) : reportSlug === 'response-sla' ? (
               <ResponseSlaReportView
                 isManagerScoped={false}
+                onBack={() => navigate('/reports')}
+                showNotify={showNotify}
+              />
+            ) : reportSlug === 'incentives' ? (
+              <IncentiveReportView
+                isAdmin={true}
                 onBack={() => navigate('/reports')}
                 showNotify={showNotify}
               />

@@ -92,6 +92,9 @@ export const api = {
     if (params.status && params.status !== 'All') query.append('status', params.status)
     if (params.qualification && params.qualification !== 'All') query.append('qualification', params.qualification)
     if (params.search) query.append('search', params.search)
+    if (params.period) query.append('period', params.period)
+    if (params.fromDate) query.append('fromDate', params.fromDate)
+    if (params.toDate) query.append('toDate', params.toDate)
     if (params.page !== undefined) query.append('page', params.page)
     if (params.limit !== undefined) query.append('limit', params.limit)
 
@@ -203,8 +206,13 @@ export const api = {
   },
 
   // Analytics & Dashboard Stats Handlers
-  getStats: async () => {
-    return await request('/stats', {
+  getStats: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/stats${qs ? `?${qs}` : ''}`, {
       method: 'GET',
     })
   },
@@ -215,16 +223,14 @@ export const api = {
     })
   },
 
-  getRoleDashboardOverview: async (scope = '') => {
-    const qs = scope ? `?scope=${encodeURIComponent(scope)}` : ''
-    return await request(`/stats/role-overview${qs}`, {
-      method: 'GET',
+  getRoleDashboardOverview: async (scope = '', params = {}) => {
+    const query = new URLSearchParams()
+    if (scope) query.append('scope', scope)
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
     })
-  },
-
-  getRoleDashboardOverview: async (scope = '') => {
-    const qs = scope ? `?scope=${encodeURIComponent(scope)}` : ''
-    return await request(`/stats/role-overview${qs}`, {
+    const qs = query.toString()
+    return await request(`/stats/role-overview${qs ? `?${qs}` : ''}`, {
       method: 'GET',
     })
   },
@@ -762,6 +768,16 @@ export const api = {
     })
     const qs = query.toString()
     return await request(`/stats/admission-revenue${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
+
+  // Monthly Receipt-Based Incentive & Commission Report
+  getIncentiveReport: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/stats/incentives${qs ? `?${qs}` : ''}`, { method: 'GET' })
   },
 }
 

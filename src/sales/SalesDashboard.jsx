@@ -58,6 +58,7 @@ import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
 import AdmissionRevenueReportView from '../components/AdmissionRevenueReportView'
+import IncentiveReportView from '../components/IncentiveReportView'
 import InfoHint from '../components/InfoHint'
 import { getSalesDisplayStatus, formatINR } from '../constants/leadLifecycle'
 
@@ -78,6 +79,11 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
     : ''
   const [roleOverview, setRoleOverview] = useState(null)
   const [roleOverviewLoading, setRoleOverviewLoading] = useState(false)
+  const [dashPeriod, setDashPeriod] = useState('current_month') // 'current_month' | 'till_date' | 'custom'
+  const [allProgressModal, setAllProgressModal] = useState(null) // { title, filter, leads: [], cfg, isTeam }
+  const [paymentDetailLead, setPaymentDetailLead] = useState(null) // { lead, cfg, isTeam, periodLabel }
+  const [dashFromDate, setDashFromDate] = useState('')
+  const [dashToDate, setDashToDate] = useState('')
   const [dashboardScope, setDashboardScope] = useState(() => (isManagerUser ? 'team' : 'self'))
   const [scheduleRefreshKey, setScheduleRefreshKey] = useState(0)
   const [telegramConnectUrl, setTelegramConnectUrl] = useState('')
@@ -157,11 +163,19 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
     api.getCrmMeta().then(setCrmMeta).catch(() => { })
   }, [])
 
-  const loadRoleOverview = async (scopeOverride) => {
+  const loadRoleOverview = async (scopeOverride, periodOverride = null) => {
     const activeScope = scopeOverride || (isManagerUser ? dashboardScope : 'self')
+    const effPeriod = periodOverride?.period || dashPeriod
+    const effFrom = periodOverride?.fromDate !== undefined ? periodOverride.fromDate : (effPeriod === 'custom' ? dashFromDate : '')
+    const effTo = periodOverride?.toDate !== undefined ? periodOverride.toDate : (effPeriod === 'custom' ? dashToDate : '')
+    if (effPeriod === 'custom' && (!effFrom || !effTo)) return
     setRoleOverviewLoading(true)
     try {
-      const res = await api.getRoleDashboardOverview(activeScope)
+      const res = await api.getRoleDashboardOverview(activeScope, {
+        period: effPeriod,
+        fromDate: effFrom,
+        toDate: effTo,
+      })
       if (res?.success) {
         setRoleOverview(res)
       }
@@ -176,7 +190,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
     if (isDashboardView) {
       loadRoleOverview(isManagerUser ? dashboardScope : 'self')
     }
-  }, [isDashboardView, dashboardScope, isManagerUser])
+  }, [isDashboardView, dashboardScope, isManagerUser, dashPeriod, dashFromDate, dashToDate])
 
   const openRoleLeadFilter = nextFilter => {
     const viewingTeam = roleOverview?.meta?.scope === 'team' || (isManagerUser && dashboardScope === 'team')
@@ -807,6 +821,642 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                     </div>
                   )}
 
+                  {/* Dashboard Date Filter Bar (Default: Current Month) */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 10,
+                      marginBottom: 16,
+                      padding: '10px 14px',
+                      borderRadius: 10,
+                      background: '#ffffff',
+                      border: '1px solid #e2e8f0',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Calendar size={14} color="#0284c7" /> Period:
+                      </span>
+                      {[
+                        { id: 'current_month', label: 'Current Month' },
+                        { id: 'till_date', label: 'Till Now' },
+                        { id: 'custom', label: 'Custom Range' },
+                      ].map(opt => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setDashPeriod(opt.id)}
+                          style={{
+                            padding: '5px 12px',
+                            borderRadius: 7,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            border: dashPeriod === opt.id ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                            background: dashPeriod === opt.id ? '#0284c7' : '#f8fafc',
+                            color: dashPeriod === opt.id ? '#fff' : '#334155',
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                      {dashPeriod === 'custom' && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <input
+                            type="date"
+                            value={dashFromDate}
+                            onChange={e => setDashFromDate(e.target.value)}
+                            style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
+                          />
+                          <span style={{ fontSize: 12, color: '#64748b' }}>to</span>
+                          <input
+                            type="date"
+                            value={dashToDate}
+                            onChange={e => setDashToDate(e.target.value)}
+                            style={{ padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11, color: '#64748b' }}>
+                      {ov.meta?.periodLabel && (
+                        <span>Showing: <strong style={{ color: '#0f172a' }}>{ov.meta.periodLabel}</strong></span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Monthly Incentive & Per-Lead Unlock Progress Card (No Badges) */}
+                  {ov.incentiveSummary && (() => {
+                    const inc = ov.incentiveSummary
+                    const cfg = inc.config || { thresholdAmount: 10000, salesCommissionPct: 10, managerCommissionPct: 5 }
+                    const fmtRs = v => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`
+                    const showTeamBlock = Boolean(inc.team) && (inc.isManageOnly || isTeamScope)
+                    const activeInProgressLeads = showTeamBlock
+                      ? (inc.team?.inProgressLeads || [])
+                      : (inc.personal?.inProgressLeads || [])
+                    const activeEligibleLeads = showTeamBlock
+                      ? (inc.team?.eligibleLeads || [])
+                      : (inc.personal?.eligibleLeads || [])
+                    // Only show leads with > 0% progress inline on dashboard; 0% leads stay in the "Show All Leads Progress" quick report
+                    const partialProgressLeads = activeInProgressLeads.filter(l => (Number(l.progressPct) || 0) > 0)
+                    const allScopeLeads = [...activeEligibleLeads, ...activeInProgressLeads]
+
+                    const openAllProgress = (initialFilter = 'all', customLeads = null, customTitle = null, customIsTeam = showTeamBlock) => {
+                      setAllProgressModal({
+                        title: customTitle || (customIsTeam ? `All Team Leads Progress (${inc.team?.teamName || 'My Team'})` : 'All Leads Incentive Progress'),
+                        filter: initialFilter,
+                        leads: customLeads || allScopeLeads,
+                        cfg,
+                        isTeam: customIsTeam,
+                        periodLabel: inc.periodMeta?.label || 'This Period',
+                      })
+                    }
+
+                    return (
+                      <div
+                        style={{
+                          marginBottom: 20,
+                          background: '#ffffff',
+                          borderRadius: 12,
+                          border: '1px solid #e2e8f0',
+                          padding: '16px 18px',
+                          boxShadow: '0 2px 8px rgba(15,23,42,0.04)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+                          <div>
+                            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <IndianRupee size={16} color="#059669" />
+                              {inc.isManageOnly
+                                ? `Team Incentive Snapshot (${inc.team?.teamName || 'My Team'})`
+                                : 'Monthly Incentive & Unlock Progress'}
+                            </h3>
+                            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                              Minimum <strong>{fmtRs(cfg.thresholdAmount)}</strong> collected within the month per lead to unlock incentive
+                              {inc.periodMeta?.daysLeftInMonth !== undefined && dashPeriod === 'current_month' && (
+                                <span> • Resets in <strong>{inc.periodMeta.daysLeftInMonth} day{inc.periodMeta.daysLeftInMonth === 1 ? '' : 's'}</strong></span>
+                              )}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => openAllProgress('all')}
+                              style={{
+                                background: '#eff6ff',
+                                border: '1px solid #bfdbfe',
+                                color: '#1d4ed8',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '6px 12px',
+                                borderRadius: 8,
+                              }}
+                            >
+                              Show All Leads Progress ({allScopeLeads.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => navigate('/reports/incentives')}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#0284c7',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: 0,
+                              }}
+                            >
+                              Full Incentive Report <ArrowRight size={13} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 12, marginBottom: partialProgressLeads.length > 0 ? 14 : 0 }}>
+                          {!inc.isManageOnly && (
+                            <div
+                              onClick={() =>
+                                openAllProgress(
+                                  'eligible',
+                                  [...(inc.personal?.eligibleLeads || []), ...(inc.personal?.inProgressLeads || [])],
+                                  'My Leads Incentive Progress',
+                                  false
+                                )
+                              }
+                              style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '12px 14px', cursor: 'pointer' }}
+                            >
+                              <div style={{ fontSize: 11, fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: 5 }}>
+                                <span>MY INCENTIVE</span>
+                                <InfoHint
+                                  text={`${cfg.salesCommissionPct}% incentive on eligible personal collections (≥ ${fmtRs(cfg.thresholdAmount)} per lead this period).`}
+                                  color="#166534"
+                                  size={12}
+                                  align="left"
+                                />
+                              </div>
+                              <div style={{ fontSize: 22, fontWeight: 800, color: '#14532d', marginTop: 3 }}>
+                                {fmtRs(inc.personal?.commissionEarned || 0)}
+                              </div>
+                              <div style={{ fontSize: 11, color: '#15803d', fontWeight: 600 }}>
+                                Eligible: {fmtRs(inc.personal?.eligibleAmount || 0)} ({inc.personal?.eligibleLeadsCount || 0} lead{inc.personal?.eligibleLeadsCount === 1 ? '' : 's'})
+                              </div>
+                            </div>
+                          )}
+
+                          {inc.team && (
+                            <div
+                              onClick={() =>
+                                openAllProgress(
+                                  'eligible',
+                                  [...(inc.team?.eligibleLeads || []), ...(inc.team?.inProgressLeads || [])],
+                                  `Team Leads Incentive Progress (${inc.team?.teamName || 'My Team'})`,
+                                  true
+                                )
+                              }
+                              style={{ background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: 10, padding: '12px 14px', cursor: 'pointer' }}
+                            >
+                              <div style={{ fontSize: 11, fontWeight: 700, color: '#3730a3', display: 'flex', alignItems: 'center', gap: 5 }}>
+                                <span>TEAM INCENTIVE</span>
+                                <InfoHint
+                                  text={`${cfg.managerCommissionPct}% incentive on eligible whole-team collections (≥ ${fmtRs(cfg.thresholdAmount)} per lead this period).`}
+                                  color="#3730a3"
+                                  size={12}
+                                />
+                              </div>
+                              <div style={{ fontSize: 22, fontWeight: 800, color: '#312e81', marginTop: 3 }}>
+                                {fmtRs(inc.team?.managerCommissionEarned || 0)}
+                              </div>
+                              <div style={{ fontSize: 11, color: '#4338ca', fontWeight: 600 }}>
+                                Team Eligible: {fmtRs(inc.team?.eligibleAmount || 0)} ({inc.team?.eligibleLeadsCount || 0} lead{inc.team?.eligibleLeadsCount === 1 ? '' : 's'})
+                              </div>
+                            </div>
+                          )}
+
+                          <div
+                            onClick={() => openAllProgress('partial')}
+                            style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: '12px 14px', cursor: 'pointer' }}
+                          >
+                            <div style={{ fontSize: 11, fontWeight: 700, color: '#92400e', display: 'flex', alignItems: 'center', gap: 5 }}>
+                              <span>NEAR THRESHOLD</span>
+                              <InfoHint
+                                text={`Leads with > ₹0 and < ${fmtRs(cfg.thresholdAmount)} collected this period that can reach the incentive threshold.`}
+                                color="#92400e"
+                                size={12}
+                                align="right"
+                              />
+                            </div>
+                            <div style={{ fontSize: 22, fontWeight: 800, color: '#78350f', marginTop: 3 }}>
+                              {partialProgressLeads.length}
+                            </div>
+                            <div style={{ fontSize: 11, color: '#b45309', fontWeight: 600 }}>
+                              Possible to reach threshold this month • Click for details →
+                            </div>
+                          </div>
+                        </div>
+
+                        {partialProgressLeads.length > 0 && (
+                          <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: 12 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                              <div style={{ fontSize: 12, fontWeight: 700, color: '#334155' }}>
+                                Almost Unlocked ({showTeamBlock ? 'Team Leads' : 'My Leads'} • &gt;0% Paid This Month)
+                              </div>
+                              <span style={{ fontSize: 11, color: '#64748b' }}>Click a lead for payment details</span>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+                              {partialProgressLeads.slice(0, 6).map(l => (
+                                <div
+                                  key={l.leadId}
+                                  onClick={() =>
+                                    setPaymentDetailLead({
+                                      lead: l,
+                                      cfg,
+                                      isTeam: showTeamBlock,
+                                      periodLabel: inc.periodMeta?.label || 'This Period',
+                                    })
+                                  }
+                                  style={{
+                                    background: '#f8fafc',
+                                    border: '1px solid #e2e8f0',
+                                    borderRadius: 8,
+                                    padding: '10px 12px',
+                                    cursor: 'pointer',
+                                  }}
+                                  title="Click to view this month & total payment details"
+                                >
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
+                                    <span>{l.fullName}</span>
+                                    <span style={{ color: '#0284c7' }}>{l.progressPct}%</span>
+                                  </div>
+                                  <div style={{ fontSize: 11, color: '#64748b', margin: '2px 0 6px' }}>
+                                    Paid this period: <strong>{fmtRs(l.periodPaid)}</strong> / {fmtRs(cfg.thresholdAmount)}
+                                    {showTeamBlock && l.assignedRepName ? ` • ${l.assignedRepName}` : ''}
+                                  </div>
+                                  <div style={{ height: 6, background: '#e2e8f0', borderRadius: 99, overflow: 'hidden', marginBottom: 5 }}>
+                                    <div style={{ height: '100%', width: `${l.progressPct}%`, background: '#0284c7', borderRadius: 99 }} />
+                                  </div>
+                                  <div style={{ fontSize: 11, color: '#b45309', fontWeight: 600 }}>
+                                    {fmtRs(l.remainingToUnlock)} more needed this month to unlock {fmtRs(showTeamBlock ? Math.round((cfg.thresholdAmount * cfg.managerCommissionPct) / 100) : l.potentialUnlockCommission)}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })()}
+
+                  {/* Quick Report Modal: Show All Leads Progress */}
+                  {allProgressModal && (() => {
+                    const mCfg = allProgressModal.cfg || { thresholdAmount: 10000, salesCommissionPct: 10, managerCommissionPct: 5 }
+                    const fmtRs = v => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`
+                    const allList = allProgressModal.leads || []
+                    const counts = {
+                      all: allList.length,
+                      partial: allList.filter(l => !l.isEligible && (Number(l.progressPct) || 0) > 0).length,
+                      zero: allList.filter(l => !l.isEligible && (Number(l.progressPct) || 0) === 0).length,
+                      eligible: allList.filter(l => l.isEligible).length,
+                    }
+                    const visible = allList.filter(l => {
+                      if (allProgressModal.filter === 'partial') return !l.isEligible && (Number(l.progressPct) || 0) > 0
+                      if (allProgressModal.filter === 'zero') return !l.isEligible && (Number(l.progressPct) || 0) === 0
+                      if (allProgressModal.filter === 'eligible') return Boolean(l.isEligible)
+                      return true
+                    })
+
+                    return (
+                      <div
+                        className="modal-overlay"
+                        style={{ zIndex: 1300 }}
+                        onClick={() => setAllProgressModal(null)}
+                      >
+                        <div
+                          className="modal-card"
+                          style={{ maxWidth: 740, width: '95%', maxHeight: '85vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+                          onClick={e => e.stopPropagation()}
+                        >
+                          <div className="modal-header" style={{ background: '#0f172a', color: '#fff', padding: '12px 16px' }}>
+                            <div>
+                              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
+                                {allProgressModal.title}
+                              </h3>
+                              <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>
+                                Period: <strong>{allProgressModal.periodLabel}</strong> • Threshold: <strong>{fmtRs(mCfg.thresholdAmount)}</strong> • Click any lead to view this month &amp; total payment details
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setAllProgressModal(null)}
+                              style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: 4 }}
+                            >
+                              <X size={18} />
+                            </button>
+                          </div>
+
+                          <div style={{ padding: '10px 16px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            {[
+                              { id: 'all', label: `All (${counts.all})` },
+                              { id: 'partial', label: `Near Threshold > ₹0 (${counts.partial})` },
+                              { id: 'zero', label: `0% Pending (${counts.zero})` },
+                              { id: 'eligible', label: `Eligible 100% (${counts.eligible})` },
+                            ].map(f => (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => setAllProgressModal(prev => ({ ...prev, filter: f.id }))}
+                                style={{
+                                  padding: '5px 11px',
+                                  borderRadius: 99,
+                                  fontSize: 11.5,
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                  border: allProgressModal.filter === f.id ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                                  background: allProgressModal.filter === f.id ? '#eff6ff' : '#fff',
+                                  color: allProgressModal.filter === f.id ? '#0369a1' : '#475569',
+                                }}
+                              >
+                                {f.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div style={{ padding: 0, overflowY: 'auto', flex: 1 }}>
+                            {visible.length === 0 ? (
+                              <div style={{ padding: 28, textAlign: 'center', color: '#64748b', fontSize: 13 }}>
+                                No leads in this filter.
+                              </div>
+                            ) : (
+                              <table className="leads-table" style={{ width: '100%' }}>
+                                <thead>
+                                  <tr>
+                                    <th>Lead</th>
+                                    <th>This Month</th>
+                                    <th>Total Paid</th>
+                                    <th style={{ minWidth: 165 }}>Progress</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {visible.map(l => {
+                                    const pct = Math.min(100, Math.max(0, Number(l.progressPct) || 0))
+                                    const txnsCount = Array.isArray(l.transactions) ? l.transactions.length : 0
+                                    return (
+                                      <tr
+                                        key={l.leadId}
+                                        onClick={() =>
+                                          setPaymentDetailLead({
+                                            lead: l,
+                                            cfg: mCfg,
+                                            isTeam: allProgressModal.isTeam,
+                                            periodLabel: allProgressModal.periodLabel,
+                                          })
+                                        }
+                                        style={{ cursor: 'pointer' }}
+                                        title="Click to view this month & total payment details"
+                                      >
+                                        <td>
+                                          <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                                            {l.fullName}
+                                            <span
+                                              style={{
+                                                marginLeft: 6,
+                                                fontSize: 10,
+                                                fontWeight: 600,
+                                                color: '#4f46e5',
+                                                background: '#eef2ff',
+                                                padding: '1px 6px',
+                                                borderRadius: 99,
+                                              }}
+                                            >
+                                              {txnsCount} txn{txnsCount === 1 ? '' : 's'}
+                                            </span>
+                                          </div>
+                                          <div style={{ fontSize: 11, color: '#64748b' }}>
+                                            {l.phone}
+                                            {allProgressModal.isTeam && l.assignedRepName ? ` • ${l.assignedRepName}` : ''}
+                                            {l.courseProgram ? ` • ${l.courseProgram}` : ''}
+                                          </div>
+                                        </td>
+                                        <td style={{ whiteSpace: 'nowrap', fontWeight: 800, color: l.isEligible ? '#059669' : '#0f172a' }}>
+                                          {fmtRs(l.periodPaid)}
+                                          <span style={{ fontWeight: 500, color: '#64748b', fontSize: 11 }}> / {fmtRs(mCfg.thresholdAmount)}</span>
+                                        </td>
+                                        <td style={{ whiteSpace: 'nowrap', fontSize: 12, color: '#334155' }}>
+                                          <div style={{ fontWeight: 700 }}>{fmtRs(l.lifetimePaid ?? l.periodPaid)}</div>
+                                          {l.balanceDue != null && (
+                                            <div style={{ fontSize: 10, color: l.balanceDue > 0 ? '#d97706' : '#059669' }}>
+                                              Bal: {fmtRs(l.balanceDue)}
+                                            </div>
+                                          )}
+                                        </td>
+                                        <td>
+                                          {l.isEligible ? (
+                                            <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 12, background: '#dcfce7', color: '#15803d' }}>
+                                              Unlocked (100%)
+                                            </span>
+                                          ) : (
+                                            <div>
+                                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, marginBottom: 3 }}>
+                                                <span style={{ color: pct > 0 ? '#0284c7' : '#64748b' }}>{pct}%</span>
+                                                <span style={{ color: '#b45309' }}>{fmtRs(l.remainingToUnlock)} left</span>
+                                              </div>
+                                              <div style={{ height: 6, background: '#e2e8f0', borderRadius: 99, overflow: 'hidden' }}>
+                                                <div style={{ height: '100%', width: `${pct}%`, background: pct > 0 ? '#0284c7' : '#cbd5e1', borderRadius: 99 }} />
+                                              </div>
+                                            </div>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    )
+                                  })}
+                                </tbody>
+                              </table>
+                            )}
+                          </div>
+
+                          <div className="modal-footer" style={{ padding: '10px 16px', justifyContent: 'flex-end' }}>
+                            <button type="button" className="btn-pulse-secondary" onClick={() => setAllProgressModal(null)}>
+                              Close
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })()}
+
+                  {/* Lead Payment Modal: This Month & Total Info + All Transactions */}
+                  {paymentDetailLead && (() => {
+                    const l = paymentDetailLead.lead
+                    const mCfg = paymentDetailLead.cfg || { thresholdAmount: 10000, salesCommissionPct: 10, managerCommissionPct: 5 }
+                    const fmtRs = v => `₹${Math.round(Number(v) || 0).toLocaleString('en-IN')}`
+                    const txns = Array.isArray(l.transactions) ? l.transactions : []
+                    const effectiveFee = l.agreedAmount != null ? l.agreedAmount : l.courseFees
+                    const pct = Math.min(100, Math.max(0, Number(l.progressPct) || 0))
+
+                    return (
+                      <div
+                        className="modal-overlay"
+                        style={{ zIndex: 1350 }}
+                        onClick={() => setPaymentDetailLead(null)}
+                      >
+                        <div
+                          className="modal-card"
+                          style={{ maxWidth: 640, width: '95%', maxHeight: '85vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+                          onClick={e => e.stopPropagation()}
+                        >
+                          <div className="modal-header" style={{ background: '#0f172a', color: '#fff', padding: '12px 16px' }}>
+                            <div>
+                              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
+                                Payment Details — {l.fullName}
+                              </h3>
+                              <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>
+                                {l.phone}
+                                {l.courseProgram ? ` • ${l.courseProgram}` : ''}
+                                {l.leadStatus ? ` • ${l.leadStatus}` : ''}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setPaymentDetailLead(null)}
+                              style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: 4 }}
+                            >
+                              <X size={18} />
+                            </button>
+                          </div>
+
+                          <div style={{ padding: 16, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                            {/* This Month vs Total Info Cards */}
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '12px 14px' }}>
+                                <div style={{ fontSize: 11, fontWeight: 700, color: '#166534', textTransform: 'uppercase' }}>
+                                  This Period ({paymentDetailLead.periodLabel})
+                                </div>
+                                <div style={{ fontSize: 20, fontWeight: 800, color: '#14532d', marginTop: 4 }}>
+                                  {fmtRs(l.periodPaid)}
+                                  <span style={{ fontSize: 12, fontWeight: 600, color: '#15803d' }}> / {fmtRs(mCfg.thresholdAmount)}</span>
+                                </div>
+                                <div style={{ height: 6, background: '#dcfce7', borderRadius: 99, overflow: 'hidden', margin: '8px 0 6px' }}>
+                                  <div style={{ height: '100%', width: `${pct}%`, background: l.isEligible ? '#16a34a' : '#0284c7', borderRadius: 99 }} />
+                                </div>
+                                <div style={{ fontSize: 11.5, fontWeight: 600, color: l.isEligible ? '#15803d' : '#b45309' }}>
+                                  {l.isEligible
+                                    ? `Unlocked (${pct}%) • Incentive: ${fmtRs(paymentDetailLead.isTeam ? l.managerCommission : l.salesCommission)}`
+                                    : `${pct}% • ${fmtRs(l.remainingToUnlock)} more needed this month`}
+                                </div>
+                              </div>
+
+                              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 14px' }}>
+                                <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
+                                  Total Payment Info (All-Time)
+                                </div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8, fontSize: 12 }}>
+                                  <div>
+                                    <div style={{ fontSize: 10.5, color: '#64748b' }}>Total Paid</div>
+                                    <div style={{ fontWeight: 800, color: '#0f172a', fontSize: 15 }}>{fmtRs(l.lifetimePaid ?? l.periodPaid)}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: 10.5, color: '#64748b' }}>Agreed Fee</div>
+                                    <div style={{ fontWeight: 800, color: '#334155', fontSize: 15 }}>
+                                      {effectiveFee != null ? fmtRs(effectiveFee) : '—'}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: 10.5, color: '#64748b' }}>Balance Due</div>
+                                    <div style={{ fontWeight: 800, color: l.balanceDue > 0 ? '#d97706' : '#059669' }}>
+                                      {l.balanceDue != null ? fmtRs(l.balanceDue) : '—'}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: 10.5, color: '#64748b' }}>Transactions</div>
+                                    <div style={{ fontWeight: 800, color: '#4f46e5' }}>{txns.length}</div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* All Transactions Table */}
+                            <div>
+                              <div style={{ fontSize: 12, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
+                                All Transactions ({txns.length})
+                              </div>
+                              {txns.length === 0 ? (
+                                <div style={{ padding: 18, textAlign: 'center', color: '#64748b', fontSize: 12, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                                  No payment receipts recorded yet for this lead.
+                                </div>
+                              ) : (
+                                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden', background: '#fff' }}>
+                                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                                    <thead>
+                                      <tr style={{ background: '#f1f5f9', color: '#475569', textAlign: 'left' }}>
+                                        <th style={{ padding: '7px 10px', fontWeight: 700 }}>Date</th>
+                                        <th style={{ padding: '7px 10px', fontWeight: 700 }}>Mode</th>
+                                        <th style={{ padding: '7px 10px', fontWeight: 700 }}>Ref / Note</th>
+                                        <th style={{ padding: '7px 10px', fontWeight: 700 }}>Recorded By</th>
+                                        <th style={{ padding: '7px 10px', fontWeight: 700, textAlign: 'right' }}>Amount</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {txns.map((t, idx) => (
+                                        <tr key={t.id || idx} style={{ borderTop: idx > 0 ? '1px solid #f1f5f9' : 'none', background: t.inPeriod ? '#fff' : '#f8fafc' }}>
+                                          <td style={{ padding: '7px 10px', whiteSpace: 'nowrap', color: '#334155' }}>
+                                            <div>
+                                              {t.receiptDate
+                                                ? new Date(t.receiptDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                                                : '—'}
+                                            </div>
+                                            <span
+                                              style={{
+                                                display: 'inline-block',
+                                                marginTop: 2,
+                                                fontSize: 9.5,
+                                                fontWeight: 700,
+                                                padding: '1px 5px',
+                                                borderRadius: 4,
+                                                background: t.inPeriod ? '#dcfce7' : '#e2e8f0',
+                                                color: t.inPeriod ? '#166534' : '#475569',
+                                              }}
+                                            >
+                                              {t.inPeriod ? 'This Period' : 'Other Period'}
+                                            </span>
+                                          </td>
+                                          <td style={{ padding: '7px 10px', fontWeight: 600, color: '#334155' }}>{t.paymentMode || '—'}</td>
+                                          <td style={{ padding: '7px 10px', color: '#475569' }}>
+                                            {t.referenceNo && <div style={{ fontFamily: 'monospace', fontSize: 11, color: '#0f172a' }}>{t.referenceNo}</div>}
+                                            {t.note && <div style={{ fontSize: 11, color: '#64748b' }}>{t.note}</div>}
+                                            {!t.referenceNo && !t.note && <span style={{ color: '#94a3b8' }}>—</span>}
+                                          </td>
+                                          <td style={{ padding: '7px 10px', color: '#475569' }}>{t.recordedBy || 'System'}</td>
+                                          <td style={{ padding: '7px 10px', textAlign: 'right', fontWeight: 800, color: t.inPeriod ? '#059669' : '#64748b', whiteSpace: 'nowrap' }}>
+                                            {fmtRs(t.amount)}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="modal-footer" style={{ padding: '10px 16px', justifyContent: 'flex-end' }}>
+                            <button type="button" className="btn-pulse-secondary" onClick={() => setPaymentDetailLead(null)}>
+                              Close
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })()}
+
                   {/* SECTION 1: MY LEAD DASHBOARD */}
                   <div style={{ marginBottom: 22 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
@@ -1222,6 +1872,13 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                 onBack={() => navigate('/reports')}
                 showNotify={showNotify}
               />
+            ) : salesReportSlug === 'incentives' ? (
+              <IncentiveReportView
+                isAdmin={false}
+                isManager={Boolean(user?.isGroupManager || user?.role === 'manager')}
+                onBack={() => navigate('/reports')}
+                showNotify={showNotify}
+              />
             ) : salesReportSlug === 'overtime' && (user?.isGroupManager || user?.role === 'manager') ? (
               <div>
                 <div style={{ marginBottom: 14 }}>
@@ -1443,6 +2100,14 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                           bg: '#f5f3ff',
                           Icon: Share2,
                         },
+                        {
+                          slug: 'incentives',
+                          title: 'Monthly Incentive Report',
+                          desc: 'Track monthly receipt-based 5% team override & 10% personal incentive payouts and per-lead unlock progress.',
+                          color: '#059669',
+                          bg: '#ecfdf5',
+                          Icon: IndianRupee,
+                        },
                       ]
                     : [
                         {
@@ -1451,6 +2116,14 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                           desc: 'Track your Leads Allocated, Lead Conversion, Aggregate Business, Sales Revenue, Admission Revenue, and Qualified / Converted / Onboarded splits.',
                           color: '#059669',
                           bg: '#ecfdf5',
+                          Icon: IndianRupee,
+                        },
+                        {
+                          slug: 'incentives',
+                          title: 'My Monthly Incentive',
+                          desc: 'Track your monthly eligible collections (≥ threshold), 10% incentive earned, and remaining amount needed per lead.',
+                          color: '#047857',
+                          bg: '#f0fdf4',
                           Icon: IndianRupee,
                         },
                         {

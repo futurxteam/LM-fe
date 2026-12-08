@@ -4,7 +4,7 @@ import { api } from '../api'
 import TeamShiftsPanel from './TeamShiftsPanel'
 
 export default function OvertimeReportView({ showToast }) {
-  const [period, setPeriod] = useState('till_date')
+  const [period, setPeriod] = useState('current_month')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [data, setData] = useState(null)

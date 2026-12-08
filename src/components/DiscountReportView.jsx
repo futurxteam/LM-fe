@@ -32,7 +32,7 @@ export default function DiscountReportView({ isManagerScoped = false, onBack, sh
   const [activeTab, setActiveTab] = useState('leads') // 'leads' | 'reps' | 'groups' | 'authors' | 'monthly'
 
   // Filters
-  const [period, setPeriod] = useState('till_date') // 'current_month' | 'last_month' | 'till_date' | 'custom'
+  const [period, setPeriod] = useState('current_month') // 'current_month' | 'last_month' | 'till_date' | 'custom'
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [status, setStatus] = useState('All')

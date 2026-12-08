@@ -31,7 +31,7 @@ export default function AdmissionRevenueReportView({
   onBack,
   showNotify,
 }) {
-  const [period, setPeriod] = useState('till_date')
+  const [period, setPeriod] = useState('current_month')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [repId, setRepId] = useState('All')

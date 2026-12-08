@@ -34,6 +34,9 @@ export default function AdminLifecycleSettingsModal({
   const [newSourceInput, setNewSourceInput] = useState('')
   const [existingCampaigns, setExistingCampaigns] = useState([])
   const [campaignSourceMappings, setCampaignSourceMappings] = useState([])
+  const [incentiveThreshold, setIncentiveThreshold] = useState(10000)
+  const [salesCommissionPct, setSalesCommissionPct] = useState(10)
+  const [managerCommissionPct, setManagerCommissionPct] = useState(5)
 
   // Telegram Notification Settings & Message Templates
   const [telegramBotStatus, setTelegramBotStatus] = useState({ configured: false, botUsername: '', botName: '' })
@@ -111,6 +114,9 @@ export default function AdminLifecycleSettingsModal({
       setLeadSources(loadedSources)
       setExistingCampaigns(res.existingCampaigns || [])
       setCampaignSourceMappings(s.campaignSourceMappings || [])
+      setIncentiveThreshold(Number(s.incentiveSettings?.thresholdAmount ?? 10000))
+      setSalesCommissionPct(Number(s.incentiveSettings?.salesCommissionPct ?? 10))
+      setManagerCommissionPct(Number(s.incentiveSettings?.managerCommissionPct ?? 5))
       setPrograms(res.programs || [])
       if (res.telegramBotStatus) {
         setTelegramBotStatus(res.telegramBotStatus)
@@ -161,6 +167,11 @@ export default function AdminLifecycleSettingsModal({
         outcomeCategories,
         leadSources,
         campaignSourceMappings,
+        incentiveSettings: {
+          thresholdAmount: Number(incentiveThreshold) || 0,
+          salesCommissionPct: Number(salesCommissionPct) || 0,
+          managerCommissionPct: Number(managerCommissionPct) || 0,
+        },
         telegramSettings: {
           enabled: telegramEnabled,
           events: telegramEvents,
@@ -433,6 +444,7 @@ export default function AdminLifecycleSettingsModal({
         <div className="modal-subtabs-bar">
           {[
             { id: 'policy', label: 'Lost Cycles & Business Rules' },
+            { id: 'incentives', label: 'Incentives' },
             { id: 'sources', label: `Sources & Campaigns (${leadSources.length})` },
             { id: 'programs', label: `Course & Fee Structure (${programs.length})` },
             { id: 'categories', label: `Outcome Categories (${outcomeCategories.length})` },
@@ -1435,6 +1447,87 @@ export default function AdminLifecycleSettingsModal({
               </div>
             </div>
           ) : null}
+
+          {tab === 'incentives' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: 16 }}>
+                <div style={{ fontWeight: 800, fontSize: 15, color: '#14532d', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <IndianRupee size={16} color="#15803d" /> Monthly Incentive &amp; Eligibility Rules
+                </div>
+                <div style={{ fontSize: 12, color: '#166534', lineHeight: 1.5 }}>
+                  Incentive eligibility resets automatically every month based strictly on <strong>payment receipts collected within that month</strong>.
+                  A lead must collect at least the threshold amount inside the month to unlock incentive.
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
+                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 6 }}>
+                    Monthly Threshold Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={incentiveThreshold}
+                    onChange={e => setIncentiveThreshold(e.target.value)}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14, fontWeight: 700 }}
+                  />
+                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                    Minimum paid amount collected in a single month for a lead to unlock incentive (default: ₹10,000).
+                  </div>
+                </div>
+
+                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 6 }}>
+                    Sales Advisor Incentive (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    value={salesCommissionPct}
+                    onChange={e => setSalesCommissionPct(e.target.value)}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14, fontWeight: 700 }}
+                  />
+                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                    Earned by the assigned Sales Advisor on eligible monthly collections (default: 10%).
+                  </div>
+                </div>
+
+                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 }}>
+                  <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#0f172a', marginBottom: 6 }}>
+                    Group Manager Team Incentive (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    value={managerCommissionPct}
+                    onChange={e => setManagerCommissionPct(e.target.value)}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 14, fontWeight: 700 }}
+                  />
+                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                    Earned by a Group Manager on their team&apos;s eligible monthly collections (default: 5%).
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '10px 14px', fontSize: 12, color: '#334155' }}>
+                <strong>Live Preview:</strong> A lead paying <strong>₹{Number(incentiveThreshold || 0).toLocaleString('en-IN')}</strong> this month unlocks{' '}
+                <strong style={{ color: '#15803d' }}>
+                  ₹{Math.round((Number(incentiveThreshold || 0) * Number(salesCommissionPct || 0)) / 100).toLocaleString('en-IN')}
+                </strong>{' '}
+                for the Sales Advisor ({salesCommissionPct}%) and{' '}
+                <strong style={{ color: '#4f46e5' }}>
+                  ₹{Math.round((Number(incentiveThreshold || 0) * Number(managerCommissionPct || 0)) / 100).toLocaleString('en-IN')}
+                </strong>{' '}
+                for their Group Manager ({managerCommissionPct}%).
+              </div>
+            </div>
+          )}
 
           {tab === 'sources' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
