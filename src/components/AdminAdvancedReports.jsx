@@ -59,6 +59,7 @@ export default function AdminAdvancedReports({
   // Filters & Backend Pagination
   const [heatFilter, setHeatFilter] = useState('All')
   const [repFilter, setRepFilter] = useState('All')
+  const [period, setPeriod] = useState('current_month') // 'current_month' | 'till_date' | 'custom'
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [search, setSearch] = useState('')
@@ -83,13 +84,15 @@ export default function AdminAdvancedReports({
   const [recycling, setRecycling] = useState(false)
 
   const loadReport = async () => {
+    if (period === 'custom' && (!fromDate || !toDate)) return
     setLoading(true)
     try {
       const res = await api.getAdvancedReports({
         heatTier: heatFilter,
         repId: repFilter,
-        fromDate,
-        toDate,
+        period,
+        fromDate: period === 'custom' ? fromDate : '',
+        toDate: period === 'custom' ? toDate : '',
         search,
         lostSearch,
         page: heatPage,
@@ -109,7 +112,7 @@ export default function AdminAdvancedReports({
 
   useEffect(() => {
     loadReport()
-  }, [heatFilter, repFilter, fromDate, toDate, search, lostSearch, heatPage, heatLimit, recyclePage, recycleLimit, maxLostPage, maxLostLimit])
+  }, [heatFilter, repFilter, period, fromDate, toDate, search, lostSearch, heatPage, heatLimit, recyclePage, recycleLimit, maxLostPage, maxLostLimit])
 
   const parseRecycleDest = dest => {
     if (dest === 'round-robin') return { recycleMethod: 'round-robin', label: 'Auto Round-Robin' }
@@ -316,6 +319,56 @@ export default function AdminAdvancedReports({
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'inline-flex', gap: 4, background: '#f1f5f9', padding: 3, borderRadius: 8 }}>
+            {[
+              { id: 'current_month', label: 'Current Month' },
+              { id: 'till_date', label: 'Till Now' },
+              { id: 'custom', label: 'Custom Range' },
+            ].map(p => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setPeriod(p.id)
+                  setHeatPage(1)
+                  if (p.id !== 'custom') {
+                    setFromDate('')
+                    setToDate('')
+                  }
+                }}
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: period === p.id ? '#1b2b6b' : 'transparent',
+                  color: period === p.id ? '#ffffff' : '#334155',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {period === 'custom' && (
+            <>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={e => setFromDate(e.target.value)}
+                title="From Date"
+                style={{ padding: '4px 8px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
+              />
+              <input
+                type="date"
+                value={toDate}
+                onChange={e => setToDate(e.target.value)}
+                title="To Date"
+                style={{ padding: '4px 8px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
+              />
+            </>
+          )}
           <select
             value={repFilter}
             onChange={e => setRepFilter(e.target.value)}
@@ -326,20 +379,6 @@ export default function AdminAdvancedReports({
               <option key={r.id} value={r.id}>{r.name}</option>
             ))}
           </select>
-          <input
-            type="date"
-            value={fromDate}
-            onChange={e => setFromDate(e.target.value)}
-            title="From Date"
-            style={{ padding: '4px 8px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
-          />
-          <input
-            type="date"
-            value={toDate}
-            onChange={e => setToDate(e.target.value)}
-            title="To Date"
-            style={{ padding: '4px 8px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
-          />
           <button type="button" className="btn-pulse-secondary" onClick={loadReport} style={{ fontSize: 12, padding: '5px 10px' }}>
             <RefreshCw size={13} /> Refresh
           </button>
@@ -776,9 +815,9 @@ export default function AdminAdvancedReports({
                     ) : (
                       report.groupReport.map(g => {
                         const baseParams = {
-                          period: fromDate || toDate ? 'custom' : 'till_date',
-                          fromDate,
-                          toDate,
+                          period,
+                          fromDate: period === 'custom' ? fromDate : '',
+                          toDate: period === 'custom' ? toDate : '',
                           ...(g.isSystemBucket ? {} : { groupId: g.id }),
                         }
                         return (
@@ -1455,9 +1494,9 @@ export default function AdminAdvancedReports({
                   subtitle: repFilter !== 'All' ? 'Filtered Counselor' : 'All Counselors',
                   showFinancials: true,
                   params: {
-                    period: fromDate || toDate ? 'custom' : 'till_date',
-                    fromDate,
-                    toDate,
+                    period,
+                    fromDate: period === 'custom' ? fromDate : '',
+                    toDate: period === 'custom' ? toDate : '',
                     repId: repFilter,
                     bucket: 'business_value',
                   },
@@ -1480,9 +1519,9 @@ export default function AdminAdvancedReports({
                   subtitle: repFilter !== 'All' ? 'Filtered Counselor' : 'All Counselors',
                   showFinancials: true,
                   params: {
-                    period: fromDate || toDate ? 'custom' : 'till_date',
-                    fromDate,
-                    toDate,
+                    period,
+                    fromDate: period === 'custom' ? fromDate : '',
+                    toDate: period === 'custom' ? toDate : '',
                     repId: repFilter,
                     bucket: 'collected',
                   },
@@ -1507,9 +1546,9 @@ export default function AdminAdvancedReports({
                   subtitle: repFilter !== 'All' ? 'Filtered Counselor' : 'All Counselors',
                   showFinancials: true,
                   params: {
-                    period: fromDate || toDate ? 'custom' : 'till_date',
-                    fromDate,
-                    toDate,
+                    period,
+                    fromDate: period === 'custom' ? fromDate : '',
+                    toDate: period === 'custom' ? toDate : '',
                     repId: repFilter,
                     bucket: 'pending_balance',
                   },
@@ -1532,9 +1571,9 @@ export default function AdminAdvancedReports({
                   subtitle: repFilter !== 'All' ? 'Filtered Counselor' : 'All Counselors',
                   showFinancials: true,
                   params: {
-                    period: fromDate || toDate ? 'custom' : 'till_date',
-                    fromDate,
-                    toDate,
+                    period,
+                    fromDate: period === 'custom' ? fromDate : '',
+                    toDate: period === 'custom' ? toDate : '',
                     repId: repFilter,
                     bucket: 'admission_revenue',
                   },
@@ -1583,9 +1622,9 @@ export default function AdminAdvancedReports({
                           subtitle: 'Business Milestone',
                           showFinancials: true,
                           params: {
-                            period: fromDate || toDate ? 'custom' : 'till_date',
-                            fromDate,
-                            toDate,
+                            period,
+                            fromDate: period === 'custom' ? fromDate : '',
+                            toDate: period === 'custom' ? toDate : '',
                             repId: repFilter,
                             leadStatus: m.status,
                           },
@@ -1636,9 +1675,9 @@ export default function AdminAdvancedReports({
                             subtitle: 'Course Program Revenue Breakdown',
                             showFinancials: true,
                             params: {
-                              period: fromDate || toDate ? 'custom' : 'till_date',
-                              fromDate,
-                              toDate,
+                              period,
+                              fromDate: period === 'custom' ? fromDate : '',
+                              toDate: period === 'custom' ? toDate : '',
                               repId: repFilter,
                               programName: p.program,
                               bucket: 'business_value',
@@ -1713,9 +1752,9 @@ export default function AdminAdvancedReports({
                 <tbody>
                   {(report.counselorMatrix || []).map(c => {
                     const baseParams = {
-                      period: fromDate || toDate ? 'custom' : 'till_date',
-                      fromDate,
-                      toDate,
+                      period,
+                      fromDate: period === 'custom' ? fromDate : '',
+                      toDate: period === 'custom' ? toDate : '',
                       repId: c.id,
                     }
                     return (
