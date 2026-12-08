@@ -2441,11 +2441,11 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                           <th>Contact Rate %</th>
                           <th style={{ color: '#047857' }}>
                             Eligible Amt
-                            <InfoHint text={`Collected this period from leads >= ${formatINR(stats?.incentiveConfig?.thresholdAmount ?? 10000)}.`} color="#047857" align="right" />
+                            <InfoHint text={`Cumulative paid ≥ ${formatINR(stats?.incentiveConfig?.thresholdAmount ?? 10000)} on Converted / Onboarded leads. Click to view leads & transactions.`} color="#047857" align="right" />
                           </th>
                           <th style={{ color: '#4f46e5' }}>
                             Incentive
-                            <InfoHint text={`Sales: ${stats?.incentiveConfig?.salesCommissionPct ?? 10}% • Manager Team: ${stats?.incentiveConfig?.managerCommissionPct ?? 5}% (resets monthly).`} color="#4f46e5" align="right" />
+                            <InfoHint text={`Sales: ${stats?.incentiveConfig?.salesCommissionPct ?? 10}% on own leads • Manager Team: ${stats?.incentiveConfig?.managerCommissionPct ?? 5}% on team members only (separate from own 10%).`} color="#4f46e5" align="right" />
                           </th>
                           <th>
                             Progress %
@@ -2501,13 +2501,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                                 <div style={{ fontWeight: 800, color: '#4f46e5' }}>
                                   {formatINR(rep.totalCommissionEarned ?? rep.commissionEarned ?? 0)}
                                 </div>
-                                {rep.isTeamSnapshot ? (
+                                {rep.isGroupManager ? (
                                   <div style={{ fontSize: 10, color: '#6366f1', fontWeight: 600 }}>
-                                    {stats?.incentiveConfig?.managerCommissionPct ?? 5}% Team Incentive
-                                  </div>
-                                ) : rep.managerCommissionEarned > 0 ? (
-                                  <div style={{ fontSize: 10, color: '#6366f1' }}>
-                                    Own {formatINR(rep.commissionEarned || 0)} + Team {formatINR(rep.managerCommissionEarned)}
+                                    Own {formatINR(rep.commissionEarned || 0)} + Team {formatINR(rep.managerCommissionEarned || 0)}
                                   </div>
                                 ) : null}
                               </td>

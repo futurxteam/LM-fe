@@ -132,7 +132,7 @@ export default function IncentiveReportView({ onBack = null, showNotify = null, 
               <IndianRupee size={19} color="#059669" /> Monthly Incentive Report
             </h2>
             <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-              Rule: Lead must collect <strong>≥ {formatINR(config.thresholdAmount)}</strong> within the period • Sales: <strong>{config.salesCommissionPct}%</strong> • Manager Team: <strong>{config.managerCommissionPct}%</strong>
+              Rule: <strong>Converted / Onboarded</strong> leads reaching <strong>≥ {formatINR(config.thresholdAmount)}</strong> cumulative paid • Sales: <strong>{config.salesCommissionPct}%</strong> (own leads) • Manager Team: <strong>{config.managerCommissionPct}%</strong> (team members only)
               {period === 'current_month' && periodMeta.daysLeftInMonth !== undefined && (
                 <span> • Resets in <strong>{periodMeta.daysLeftInMonth} day{periodMeta.daysLeftInMonth === 1 ? '' : 's'}</strong></span>
               )}
@@ -233,7 +233,7 @@ export default function IncentiveReportView({ onBack = null, showNotify = null, 
           <div style={{ background: '#eef2ff', borderRadius: 12, border: '1px solid #c7d2fe', padding: 16 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#3730a3', display: 'flex', alignItems: 'center', gap: 5 }}>
               <span>MANAGER TEAM INCENTIVE</span>
-              <InfoHint text={`${config.managerCommissionPct}% incentive on eligible whole-team collections per group manager.`} color="#3730a3" size={12} />
+              <InfoHint text={`${config.managerCommissionPct}% incentive on eligible team members' collections (excludes manager's own personal leads).`} color="#3730a3" size={12} />
             </div>
             <div style={{ fontSize: 22, fontWeight: 800, color: '#312e81', marginTop: 4 }}>{formatINR(summary.totalManagerCommission || 0)}</div>
             <div style={{ fontSize: 11, color: '#4338ca', fontWeight: 600 }}>Across {byManager.length} manager(s)</div>
@@ -477,10 +477,10 @@ export default function IncentiveReportView({ onBack = null, showNotify = null, 
                     <th>Team Eligible Leads</th>
                     <th>Team Eligible Amt</th>
                     <th>
-                      Team Incentive <InfoHint text={`${config.managerCommissionPct}% of eligible whole-team collections.`} size={12} />
+                      Team Incentive <InfoHint text={`${config.managerCommissionPct}% of team members' eligible collections (excludes manager's own leads).`} size={12} />
                     </th>
                     <th>
-                      Personal Incentive <InfoHint text={`${config.salesCommissionPct}% of manager's own eligible collections.`} size={12} />
+                      Personal Incentive <InfoHint text={`${config.salesCommissionPct}% of manager's own eligible leads (including manually added leads).`} size={12} />
                     </th>
                     <th>Total Payout</th>
                   </tr>
@@ -540,7 +540,7 @@ export default function IncentiveReportView({ onBack = null, showNotify = null, 
                           {formatINR(m.teamEligibleAmount)}
                         </td>
                         <td style={{ fontWeight: 800, color: '#4f46e5' }}>{formatINR(m.managerCommissionEarned)}</td>
-                        <td style={{ fontWeight: 700, color: '#059669' }}>{m.isManageOnly ? '—' : formatINR(m.personalCommissionEarned)}</td>
+                        <td style={{ fontWeight: 700, color: '#059669' }}>{formatINR(m.personalCommissionEarned)}</td>
                         <td style={{ fontWeight: 800, color: '#0f172a', fontSize: 14 }}>{formatINR(m.totalCommissionEarned)}</td>
                       </tr>
                     ))

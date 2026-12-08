@@ -22,6 +22,7 @@ import {
 import { api } from '../api'
 import { formatINR, getStatusBadgeStyle, getHeatBadgeStyle } from '../constants/leadLifecycle'
 import InfoHint from './InfoHint'
+import ReportLeadsDrilldownModal from './ReportLeadsDrilldownModal'
 
 function downloadCsv(filename, headers, rows) {
   const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
@@ -53,6 +54,7 @@ export default function AdminAdvancedReports({
   }, [forcedSubTab])
   const [loading, setLoading] = useState(true)
   const [report, setReport] = useState(null)
+  const [drilldownReq, setDrilldownReq] = useState(null)
 
   // Filters & Backend Pagination
   const [heatFilter, setHeatFilter] = useState('All')
@@ -772,31 +774,96 @@ export default function AdminAdvancedReports({
                         </td>
                       </tr>
                     ) : (
-                      report.groupReport.map(g => (
-                        <tr key={g.id}>
-                          <td style={{ fontWeight: 700, color: '#0f172a' }}>{g.groupName}</td>
-                          <td style={{ fontSize: 12 }}>
-                            <div>{g.managerName}</div>
-                            {!g.isSystemBucket && <div style={{ fontSize: 11, color: '#64748b' }}>{g.memberCount} counselor(s)</div>}
-                          </td>
-                          <td style={{ fontWeight: 700 }}>{g.totalLeads}</td>
-                          <td style={{ fontWeight: 700, color: '#dc2626' }}>{g.hot}</td>
-                          <td style={{ fontWeight: 700, color: '#d97706' }}>{g.warm}</td>
-                          <td style={{ fontWeight: 700, color: '#2563eb' }}>{g.cold}</td>
-                          <td style={{ fontSize: 12 }}>
-                            {g.nonConnect} / {g.nonProspect} / {g.lost}
-                          </td>
-                          <td style={{ fontSize: 12, fontWeight: 700, color: '#047857' }}>
-                            {g.qualified} / {g.converted} / {g.onboarded}
-                          </td>
-                          <td>{g.totalSteps}</td>
-                          <td style={{ fontSize: 12 }}>
-                            <div><strong>{formatINR(g.businessValue)}</strong></div>
-                            <div style={{ fontSize: 11, color: '#059669' }}>Paid: {formatINR(g.paidCollection)}</div>
-                          </td>
-                          <td style={{ fontWeight: 700, color: '#1b2b6b' }}>{g.conversionRate}%</td>
-                        </tr>
-                      ))
+                      report.groupReport.map(g => {
+                        const baseParams = {
+                          period: fromDate || toDate ? 'custom' : 'till_date',
+                          fromDate,
+                          toDate,
+                          ...(g.isSystemBucket ? {} : { groupId: g.id }),
+                        }
+                        return (
+                          <tr key={g.id}>
+                            <td style={{ fontWeight: 700, color: '#0f172a' }}>{g.groupName}</td>
+                            <td style={{ fontSize: 12 }}>
+                              <div>{g.managerName}</div>
+                              {!g.isSystemBucket && <div style={{ fontSize: 11, color: '#64748b' }}>{g.memberCount} counselor(s)</div>}
+                            </td>
+                            <td
+                              style={{ fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                              onClick={() => setDrilldownReq({ title: `${g.groupName} — All Leads`, params: baseParams })}
+                            >
+                              {g.totalLeads}
+                            </td>
+                            <td
+                              style={{ fontWeight: 700, color: '#dc2626', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                              onClick={() => setDrilldownReq({ title: `${g.groupName} — HOT Leads`, params: { ...baseParams, leadStatus: 'HOT' } })}
+                            >
+                              {g.hot}
+                            </td>
+                            <td
+                              style={{ fontWeight: 700, color: '#d97706', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                              onClick={() => setDrilldownReq({ title: `${g.groupName} — WARM Leads`, params: { ...baseParams, leadStatus: 'WARM' } })}
+                            >
+                              {g.warm}
+                            </td>
+                            <td
+                              style={{ fontWeight: 700, color: '#2563eb', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                              onClick={() => setDrilldownReq({ title: `${g.groupName} — COLD Leads`, params: { ...baseParams, leadStatus: 'COLD' } })}
+                            >
+                              {g.cold}
+                            </td>
+                            <td style={{ fontSize: 12 }}>
+                              <span
+                                style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                                onClick={() => setDrilldownReq({ title: `${g.groupName} — NON-CONNECT Leads`, params: { ...baseParams, leadStatus: 'NON-CONNECT' } })}
+                              >
+                                {g.nonConnect}
+                              </span>{' / '}
+                              <span
+                                style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                                onClick={() => setDrilldownReq({ title: `${g.groupName} — NON PROSPECT Leads`, params: { ...baseParams, leadStatus: 'NON PROSPECT' } })}
+                              >
+                                {g.nonProspect}
+                              </span>{' / '}
+                              <span
+                                style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                                onClick={() => setDrilldownReq({ title: `${g.groupName} — LOST Leads`, params: { ...baseParams, leadStatus: 'LOST' } })}
+                              >
+                                {g.lost}
+                              </span>
+                            </td>
+                            <td style={{ fontSize: 12, fontWeight: 700, color: '#047857' }}>
+                              <span
+                                style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                                onClick={() => setDrilldownReq({ title: `${g.groupName} — Qualified Business`, showFinancials: true, params: { ...baseParams, leadStatus: 'QUALIFIED BUSINESS' } })}
+                              >
+                                {g.qualified}
+                              </span>{' / '}
+                              <span
+                                style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                                onClick={() => setDrilldownReq({ title: `${g.groupName} — Converted Business`, showFinancials: true, params: { ...baseParams, leadStatus: 'CONVERTED BUSINESS' } })}
+                              >
+                                {g.converted}
+                              </span>{' / '}
+                              <span
+                                style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                                onClick={() => setDrilldownReq({ title: `${g.groupName} — Onboarded Business`, showFinancials: true, params: { ...baseParams, leadStatus: 'ONBOARDED BUSINESS' } })}
+                              >
+                                {g.onboarded}
+                              </span>
+                            </td>
+                            <td>{g.totalSteps}</td>
+                            <td
+                              style={{ fontSize: 12, cursor: 'pointer' }}
+                              onClick={() => setDrilldownReq({ title: `${g.groupName} — Business & Revenue Leads`, showFinancials: true, params: { ...baseParams, bucket: 'business_value' } })}
+                            >
+                              <div style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}><strong>{formatINR(g.businessValue)}</strong></div>
+                              <div style={{ fontSize: 11, color: '#059669' }}>Paid: {formatINR(g.paidCollection)}</div>
+                            </td>
+                            <td style={{ fontWeight: 700, color: '#1b2b6b' }}>{g.conversionRate}%</td>
+                          </tr>
+                        )
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1379,30 +1446,102 @@ export default function AdminAdvancedReports({
            ===================================================== */
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
-            <div className="template-card" style={{ padding: 16, borderTop: '3px solid #0284c7' }}>
+            <div
+              className="template-card"
+              style={{ padding: 16, borderTop: '3px solid #0284c7', cursor: 'pointer' }}
+              onClick={() =>
+                setDrilldownReq({
+                  title: 'Total Business Value — All Business Leads',
+                  subtitle: repFilter !== 'All' ? 'Filtered Counselor' : 'All Counselors',
+                  showFinancials: true,
+                  params: {
+                    period: fromDate || toDate ? 'custom' : 'till_date',
+                    fromDate,
+                    toDate,
+                    repId: repFilter,
+                    bucket: 'business_value',
+                  },
+                })
+              }
+              title="Click to view specific leads & fee details"
+            >
               <div style={{ fontSize: 11, fontWeight: 700, color: '#0369a1' }}>TOTAL BUSINESS VALUE (COURSE FEES)</div>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#0f172a', marginTop: 6 }}>
                 {formatINR(report.financialReport?.totalBusinessValue || 0)}
               </div>
-              <div style={{ fontSize: 11, color: '#64748b' }}>Potential turnover across Business statuses</div>
+              <div style={{ fontSize: 11, color: '#64748b' }}>Potential turnover across Business statuses • Click to view →</div>
             </div>
-            <div className="template-card" style={{ padding: 16, borderTop: '3px solid #10b981' }}>
+            <div
+              className="template-card"
+              style={{ padding: 16, borderTop: '3px solid #10b981', cursor: 'pointer' }}
+              onClick={() =>
+                setDrilldownReq({
+                  title: 'Actual Collected — Paid Business Leads',
+                  subtitle: repFilter !== 'All' ? 'Filtered Counselor' : 'All Counselors',
+                  showFinancials: true,
+                  params: {
+                    period: fromDate || toDate ? 'custom' : 'till_date',
+                    fromDate,
+                    toDate,
+                    repId: repFilter,
+                    bucket: 'collected',
+                  },
+                })
+              }
+              title="Click to view specific leads & payment details"
+            >
               <div style={{ fontSize: 11, fontWeight: 700, color: '#047857' }}>ACTUAL COLLECTED (PAID AMOUNT)</div>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#059669', marginTop: 6 }}>
                 {formatINR(report.financialReport?.totalPaidAmount || 0)}
               </div>
               <div style={{ fontSize: 11, color: '#64748b' }}>
-                Collection Rate: <strong>{report.financialReport?.collectionRate || 0}%</strong>
+                Collection Rate: <strong>{report.financialReport?.collectionRate || 0}%</strong> • Click to view →
               </div>
             </div>
-            <div className="template-card" style={{ padding: 16, borderTop: '3px solid #f59e0b' }}>
+            <div
+              className="template-card"
+              style={{ padding: 16, borderTop: '3px solid #f59e0b', cursor: 'pointer' }}
+              onClick={() =>
+                setDrilldownReq({
+                  title: 'Pending Balance Receivable — Leads With Balance Due',
+                  subtitle: repFilter !== 'All' ? 'Filtered Counselor' : 'All Counselors',
+                  showFinancials: true,
+                  params: {
+                    period: fromDate || toDate ? 'custom' : 'till_date',
+                    fromDate,
+                    toDate,
+                    repId: repFilter,
+                    bucket: 'pending_balance',
+                  },
+                })
+              }
+              title="Click to view leads with pending balance"
+            >
               <div style={{ fontSize: 11, fontWeight: 700, color: '#b45309' }}>PENDING BALANCE RECEIVABLE</div>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#d97706', marginTop: 6 }}>
                 {formatINR(report.financialReport?.totalPendingBalance || 0)}
               </div>
-              <div style={{ fontSize: 11, color: '#64748b' }}>Course Fees minus Paid Amount</div>
+              <div style={{ fontSize: 11, color: '#64748b' }}>Course Fees minus Paid Amount • Click to view →</div>
             </div>
-            <div className="template-card" style={{ padding: 16, borderTop: '3px solid #059669', background: '#f0fdf4' }}>
+            <div
+              className="template-card"
+              style={{ padding: 16, borderTop: '3px solid #059669', background: '#f0fdf4', cursor: 'pointer' }}
+              onClick={() =>
+                setDrilldownReq({
+                  title: 'Admission Revenue — Converted & Onboarded Leads',
+                  subtitle: repFilter !== 'All' ? 'Filtered Counselor' : 'All Counselors',
+                  showFinancials: true,
+                  params: {
+                    period: fromDate || toDate ? 'custom' : 'till_date',
+                    fromDate,
+                    toDate,
+                    repId: repFilter,
+                    bucket: 'admission_revenue',
+                  },
+                })
+              }
+              title="Click to view Converted & Onboarded admission leads"
+            >
               <div style={{ fontSize: 11, fontWeight: 700, color: '#047857', display: 'flex', alignItems: 'center' }}>
                 <span>ADMISSION REVENUE</span>
                 <InfoHint text="Calculation: Counts & collected revenue across Converted + Onboarded admissions." size={12} color="#047857" align="right" />
@@ -1420,6 +1559,7 @@ export default function AdminAdvancedReports({
           <div className="template-card">
             <div className="template-card-header">
               <h3>Revenue by Business Milestone</h3>
+              <span style={{ fontSize: 11, color: '#64748b' }}>Click any row to view leads</span>
             </div>
             <div className="template-card-body" style={{ padding: 0 }}>
               <table className="leads-table">
@@ -1434,8 +1574,26 @@ export default function AdminAdvancedReports({
                 </thead>
                 <tbody>
                   {(report.financialReport?.byMilestone || []).map(m => (
-                    <tr key={m.status}>
-                      <td style={{ fontWeight: 700 }}>{m.status}</td>
+                    <tr
+                      key={m.status}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() =>
+                        setDrilldownReq({
+                          title: `${m.status} — Lead Breakdown`,
+                          subtitle: 'Business Milestone',
+                          showFinancials: true,
+                          params: {
+                            period: fromDate || toDate ? 'custom' : 'till_date',
+                            fromDate,
+                            toDate,
+                            repId: repFilter,
+                            leadStatus: m.status,
+                          },
+                        })
+                      }
+                      title={`Click to view ${m.status} leads`}
+                    >
+                      <td style={{ fontWeight: 700, color: '#0369a1', textDecoration: 'underline', textUnderlineOffset: 2 }}>{m.status}</td>
                       <td>{m.count}</td>
                       <td style={{ fontWeight: 700 }}>{formatINR(m.businessValue)}</td>
                       <td style={{ fontWeight: 700, color: '#059669' }}>{formatINR(m.paidAmount)}</td>
@@ -1451,6 +1609,7 @@ export default function AdminAdvancedReports({
           <div className="template-card">
             <div className="template-card-header">
               <h3>Revenue by Approved Course Program</h3>
+              <span style={{ fontSize: 11, color: '#64748b' }}>Click any row to view leads</span>
             </div>
             <div className="template-card-body" style={{ padding: 0 }}>
               <table className="leads-table">
@@ -1468,8 +1627,27 @@ export default function AdminAdvancedReports({
                     <tr><td colSpan={5} style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>No business records yet.</td></tr>
                   ) : (
                     report.financialReport.byProgram.map(p => (
-                      <tr key={p.program}>
-                        <td style={{ fontWeight: 700 }}>{p.program}</td>
+                      <tr
+                        key={p.program}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() =>
+                          setDrilldownReq({
+                            title: `${p.program} — Business Leads`,
+                            subtitle: 'Course Program Revenue Breakdown',
+                            showFinancials: true,
+                            params: {
+                              period: fromDate || toDate ? 'custom' : 'till_date',
+                              fromDate,
+                              toDate,
+                              repId: repFilter,
+                              programName: p.program,
+                              bucket: 'business_value',
+                            },
+                          })
+                        }
+                        title={`Click to view ${p.program} leads`}
+                      >
+                        <td style={{ fontWeight: 700, color: '#0369a1', textDecoration: 'underline', textUnderlineOffset: 2 }}>{p.program}</td>
                         <td>{p.count}</td>
                         <td style={{ fontWeight: 700 }}>{formatINR(p.businessValue)}</td>
                         <td style={{ fontWeight: 700, color: '#059669' }}>{formatINR(p.paidAmount)}</td>
@@ -1533,48 +1711,116 @@ export default function AdminAdvancedReports({
                   </tr>
                 </thead>
                 <tbody>
-                  {(report.counselorMatrix || []).map(c => (
-                    <tr key={c.id}>
-                      <td>
-                        <div style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                          <span>{c.name}</span>
-                          {c.active === false && (
-                            <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 10, background: '#fee2e2', color: '#991b1b' }}>
-                              Disabled
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 11, color: '#64748b' }}>{c.title}</div>
-                      </td>
-                      <td style={{ fontWeight: 700 }}>{c.totalAssigned}</td>
-                      <td style={{ fontWeight: 700, color: '#dc2626' }}>{c.hot}</td>
-                      <td style={{ fontWeight: 700, color: '#d97706' }}>{c.warm}</td>
-                      <td style={{ fontWeight: 700, color: '#2563eb' }}>{c.cold}</td>
-                      <td>{c.nonConnect}</td>
-                      <td>{c.nonProspect}</td>
-                      <td>{c.lost}</td>
-                      <td style={{ fontSize: 12, fontWeight: 700, color: '#047857' }}>
-                        {c.qualified} / {c.converted} / {c.onboarded}
-                      </td>
-                      <td style={{ fontSize: 12, background: '#f0fdf4' }}>
-                        <div style={{ fontWeight: 800, color: '#059669' }}>{formatINR(c.admissionRevenue || 0)}</div>
-                        <div style={{ fontSize: 11, color: '#475569' }}>
-                          {c.admissionCount || 0} adm. • Fees: {formatINR(c.admissionTurnover || 0)}
-                        </div>
-                      </td>
-                      <td>{c.totalSteps}</td>
-                      <td style={{ fontSize: 12 }}>
-                        <div><strong>{formatINR(c.businessValue)}</strong></div>
-                        <div style={{ fontSize: 11, color: '#059669' }}>Paid: {formatINR(c.paidCollection)}</div>
-                      </td>
-                    </tr>
-                  ))}
+                  {(report.counselorMatrix || []).map(c => {
+                    const baseParams = {
+                      period: fromDate || toDate ? 'custom' : 'till_date',
+                      fromDate,
+                      toDate,
+                      repId: c.id,
+                    }
+                    return (
+                      <tr key={c.id}>
+                        <td>
+                          <div style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <span>{c.name}</span>
+                            {c.active === false && (
+                              <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 10, background: '#fee2e2', color: '#991b1b' }}>
+                                Disabled
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>{c.title}</div>
+                        </td>
+                        <td
+                          style={{ fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — Assigned Leads`, params: baseParams })}
+                        >
+                          {c.totalAssigned}
+                        </td>
+                        <td
+                          style={{ fontWeight: 700, color: '#dc2626', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — HOT Leads`, params: { ...baseParams, leadStatus: 'HOT' } })}
+                        >
+                          {c.hot}
+                        </td>
+                        <td
+                          style={{ fontWeight: 700, color: '#d97706', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — WARM Leads`, params: { ...baseParams, leadStatus: 'WARM' } })}
+                        >
+                          {c.warm}
+                        </td>
+                        <td
+                          style={{ fontWeight: 700, color: '#2563eb', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — COLD Leads`, params: { ...baseParams, leadStatus: 'COLD' } })}
+                        >
+                          {c.cold}
+                        </td>
+                        <td
+                          style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — NON-CONNECT Leads`, params: { ...baseParams, leadStatus: 'NON-CONNECT' } })}
+                        >
+                          {c.nonConnect}
+                        </td>
+                        <td
+                          style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — NON PROSPECT Leads`, params: { ...baseParams, leadStatus: 'NON PROSPECT' } })}
+                        >
+                          {c.nonProspect}
+                        </td>
+                        <td
+                          style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — LOST Leads`, params: { ...baseParams, leadStatus: 'LOST' } })}
+                        >
+                          {c.lost}
+                        </td>
+                        <td style={{ fontSize: 12, fontWeight: 700, color: '#047857' }}>
+                          <span
+                            style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                            onClick={() => setDrilldownReq({ title: `${c.name} — Qualified Business`, showFinancials: true, params: { ...baseParams, leadStatus: 'QUALIFIED BUSINESS' } })}
+                          >
+                            {c.qualified}
+                          </span>{' / '}
+                          <span
+                            style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                            onClick={() => setDrilldownReq({ title: `${c.name} — Converted Business`, showFinancials: true, params: { ...baseParams, leadStatus: 'CONVERTED BUSINESS' } })}
+                          >
+                            {c.converted}
+                          </span>{' / '}
+                          <span
+                            style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                            onClick={() => setDrilldownReq({ title: `${c.name} — Onboarded Business`, showFinancials: true, params: { ...baseParams, leadStatus: 'ONBOARDED BUSINESS' } })}
+                          >
+                            {c.onboarded}
+                          </span>
+                        </td>
+                        <td
+                          style={{ fontSize: 12, background: '#f0fdf4', cursor: 'pointer' }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — Admission Revenue Leads`, showFinancials: true, params: { ...baseParams, bucket: 'admission_revenue' } })}
+                        >
+                          <div style={{ fontWeight: 800, color: '#059669', textDecoration: 'underline', textUnderlineOffset: 2 }}>{formatINR(c.admissionRevenue || 0)}</div>
+                          <div style={{ fontSize: 11, color: '#475569' }}>
+                            {c.admissionCount || 0} adm. • Fees: {formatINR(c.admissionTurnover || 0)}
+                          </div>
+                        </td>
+                        <td>{c.totalSteps}</td>
+                        <td
+                          style={{ fontSize: 12, cursor: 'pointer' }}
+                          onClick={() => setDrilldownReq({ title: `${c.name} — Business & Payment Leads`, showFinancials: true, params: { ...baseParams, bucket: 'business_value' } })}
+                        >
+                          <div style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}><strong>{formatINR(c.businessValue)}</strong></div>
+                          <div style={{ fontSize: 11, color: '#059669' }}>Paid: {formatINR(c.paidCollection)}</div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         </div>
       )}
+
+      <ReportLeadsDrilldownModal request={drilldownReq} onClose={() => setDrilldownReq(null)} />
     </div>
   )
 }

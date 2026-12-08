@@ -1455,8 +1455,8 @@ export default function AdminLifecycleSettingsModal({
                   <IndianRupee size={16} color="#15803d" /> Monthly Incentive &amp; Eligibility Rules
                 </div>
                 <div style={{ fontSize: 12, color: '#166534', lineHeight: 1.5 }}>
-                  Incentive eligibility resets automatically every month based strictly on <strong>payment receipts collected within that month</strong>.
-                  A lead must collect at least the threshold amount inside the month to unlock incentive.
+                  Incentives apply strictly to <strong>Converted Business</strong> and <strong>Onboarded Business</strong> leads once their cumulative paid amount reaches the threshold.
+                  Sales Advisors earn their % on own leads; Group Managers earn Team % strictly on team members&apos; leads (separate from their own personal leads).
                 </div>
               </div>
 

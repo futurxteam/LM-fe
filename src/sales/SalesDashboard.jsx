@@ -935,7 +935,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                                 : 'Monthly Incentive & Unlock Progress'}
                             </h3>
                             <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                              Minimum <strong>{fmtRs(cfg.thresholdAmount)}</strong> collected within the month per lead to unlock incentive
+                              Converted / Onboarded leads reaching <strong>{fmtRs(cfg.thresholdAmount)}</strong> cumulative paid unlock incentive
                               {inc.periodMeta?.daysLeftInMonth !== undefined && dashPeriod === 'current_month' && (
                                 <span> • Resets in <strong>{inc.periodMeta.daysLeftInMonth} day{inc.periodMeta.daysLeftInMonth === 1 ? '' : 's'}</strong></span>
                               )}
@@ -983,35 +983,33 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                         </div>
 
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: 12, marginBottom: partialProgressLeads.length > 0 ? 14 : 0 }}>
-                          {!inc.isManageOnly && (
-                            <div
-                              onClick={() =>
-                                openAllProgress(
-                                  'eligible',
-                                  [...(inc.personal?.eligibleLeads || []), ...(inc.personal?.inProgressLeads || [])],
-                                  'My Leads Incentive Progress',
-                                  false
-                                )
-                              }
-                              style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '12px 14px', cursor: 'pointer' }}
-                            >
-                              <div style={{ fontSize: 11, fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: 5 }}>
-                                <span>MY INCENTIVE</span>
-                                <InfoHint
-                                  text={`${cfg.salesCommissionPct}% incentive on eligible personal collections (≥ ${fmtRs(cfg.thresholdAmount)} per lead this period).`}
-                                  color="#166534"
-                                  size={12}
-                                  align="left"
-                                />
-                              </div>
-                              <div style={{ fontSize: 22, fontWeight: 800, color: '#14532d', marginTop: 3 }}>
-                                {fmtRs(inc.personal?.commissionEarned || 0)}
-                              </div>
-                              <div style={{ fontSize: 11, color: '#15803d', fontWeight: 600 }}>
-                                Eligible: {fmtRs(inc.personal?.eligibleAmount || 0)} ({inc.personal?.eligibleLeadsCount || 0} lead{inc.personal?.eligibleLeadsCount === 1 ? '' : 's'})
-                              </div>
+                          <div
+                            onClick={() =>
+                              openAllProgress(
+                                'eligible',
+                                [...(inc.personal?.eligibleLeads || []), ...(inc.personal?.inProgressLeads || [])],
+                                'My Leads Incentive Progress',
+                                false
+                              )
+                            }
+                            style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 10, padding: '12px 14px', cursor: 'pointer' }}
+                          >
+                            <div style={{ fontSize: 11, fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: 5 }}>
+                              <span>MY INCENTIVE</span>
+                              <InfoHint
+                                text={`${cfg.salesCommissionPct}% incentive on your own Converted / Onboarded leads reaching ≥ ${fmtRs(cfg.thresholdAmount)} cumulative (separate from Team Incentive).`}
+                                color="#166534"
+                                size={12}
+                                align="left"
+                              />
                             </div>
-                          )}
+                            <div style={{ fontSize: 22, fontWeight: 800, color: '#14532d', marginTop: 3 }}>
+                              {fmtRs(inc.personal?.commissionEarned || 0)}
+                            </div>
+                            <div style={{ fontSize: 11, color: '#15803d', fontWeight: 600 }}>
+                              Eligible: {fmtRs(inc.personal?.eligibleAmount || 0)} ({inc.personal?.eligibleLeadsCount || 0} lead{inc.personal?.eligibleLeadsCount === 1 ? '' : 's'})
+                            </div>
+                          </div>
 
                           {inc.team && (
                             <div
@@ -1028,7 +1026,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                               <div style={{ fontSize: 11, fontWeight: 700, color: '#3730a3', display: 'flex', alignItems: 'center', gap: 5 }}>
                                 <span>TEAM INCENTIVE</span>
                                 <InfoHint
-                                  text={`${cfg.managerCommissionPct}% incentive on eligible whole-team collections (≥ ${fmtRs(cfg.thresholdAmount)} per lead this period).`}
+                                  text={`${cfg.managerCommissionPct}% incentive on team members' Converted / Onboarded leads reaching ≥ ${fmtRs(cfg.thresholdAmount)} (excludes your own personal leads).`}
                                   color="#3730a3"
                                   size={12}
                                 />

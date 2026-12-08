@@ -218,13 +218,15 @@ export default function StudentProfileModal({
     setSaving(true)
     try {
       const res = await api.updateLeadProfile(lead.id, {
+        leadStatus: 'ONBOARDED BUSINESS',
+        adminException: true,
         isCompleted: true,
         isDropped: false,
         status: 'Contacted',
         subStatus: 'Student Enrolled (Completed)',
         author: currentUser?.name || 'Admin',
       })
-      showNotify?.('success', `${lead.fullName} marked as Completed & Transferred as Student! Pool space freed.`)
+      showNotify?.('success', `${lead.fullName} marked as Onboarded & Completed! All payment details preserved and removed from active leads.`)
       setIsEditing(false)
       onUpdated?.(res.lead)
     } catch (err) {

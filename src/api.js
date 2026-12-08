@@ -1,5 +1,6 @@
 // API Service Handler for Backend Communication (Pure Real Backend - No Mocks)
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://lm-be-yx0a.onrender.com/api'
+// const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://lm-be-yx0a.onrender.com/api'
+const BASE_URL = 'http://localhost:5000/api'
 
 // Helper for HTTP requests with automatic token attachment
 async function request(endpoint, options = {}) {
@@ -778,6 +779,16 @@ export const api = {
     })
     const qs = query.toString()
     return await request(`/stats/incentives${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
+
+  // Reusable Report Lead Drill-Down Modal list
+  getReportLeads: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/stats/report-leads${qs ? `?${qs}` : ''}`, { method: 'GET' })
   },
 }
 

@@ -12,6 +12,7 @@ import {
 import { api } from '../api'
 import { formatINR } from '../constants/leadLifecycle'
 import InfoHint from './InfoHint'
+import ReportLeadsDrilldownModal from './ReportLeadsDrilldownModal'
 
 function downloadCsv(filename, headers, rows) {
   const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
@@ -33,6 +34,26 @@ export default function FrdReportsView({
 }) {
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState(null)
+  const [drilldownReq, setDrilldownReq] = useState(null)
+
+  const openDrilldown = ({ title, subtitle = '', showFinancials = false, extraParams = {} }) => {
+    setDrilldownReq({
+      title,
+      subtitle,
+      showFinancials,
+      params: {
+        period,
+        fromDate: period === 'custom' ? fromDate : '',
+        toDate: period === 'custom' ? toDate : '',
+        dateBasis: dateBasis === 'assignedAt' ? 'allocation' : 'creation',
+        repId,
+        groupId,
+        programName,
+        source,
+        ...extraParams,
+      },
+    })
+  }
 
   const [period, setPeriod] = useState('current_month') // 'current_month' | 'till_date' | 'custom'
   const [fromDate, setFromDate] = useState('')
@@ -248,7 +269,12 @@ export default function FrdReportsView({
 
       {/* KPI Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: 12 }}>
-        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #1b2b6b' }}>
+        <div
+          className="template-card"
+          style={{ padding: 14, borderTop: '3px solid #1b2b6b', cursor: 'pointer' }}
+          onClick={() => openDrilldown({ title: 'Leads Allocated — All Cohort Leads' })}
+          title="Click to view all allocated leads"
+        >
           <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', display: 'flex', alignItems: 'center' }}>
             <span>LEADS ALLOCATED</span>
             <InfoHint text="Total assigned leads in the selected period and filter scope." size={12} align="left" />
@@ -256,7 +282,12 @@ export default function FrdReportsView({
           <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', marginTop: 4 }}>{kpi.leadsAllocated || 0}</div>
         </div>
 
-        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #0284c7' }}>
+        <div
+          className="template-card"
+          style={{ padding: 14, borderTop: '3px solid #0284c7', cursor: 'pointer' }}
+          onClick={() => openDrilldown({ title: 'Leads Converted to Business', showFinancials: true, extraParams: { bucket: 'aggregate_business' } })}
+          title="Click to view converted business leads"
+        >
           <div style={{ fontSize: 10, fontWeight: 700, color: '#0369a1', display: 'flex', alignItems: 'center' }}>
             <span>LEADS CONVERSION</span>
             <InfoHint text="Calculation: (Aggregate Business Counts ÷ Leads Allocated Counts) × 100" size={12} />
@@ -269,7 +300,12 @@ export default function FrdReportsView({
           </div>
         </div>
 
-        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #4f46e5' }}>
+        <div
+          className="template-card"
+          style={{ padding: 14, borderTop: '3px solid #4f46e5', cursor: 'pointer' }}
+          onClick={() => openDrilldown({ title: 'Aggregate Business Leads', showFinancials: true, extraParams: { bucket: 'aggregate_business' } })}
+          title="Click to view all Aggregate Business leads"
+        >
           <div style={{ fontSize: 10, fontWeight: 700, color: '#4338ca', display: 'flex', alignItems: 'center' }}>
             <span>AGGREGATE BUSINESS</span>
             <InfoHint text="Unique leads across Qualified + Converted + Onboarded milestones with total Course Fees turnover." size={12} />
@@ -283,7 +319,12 @@ export default function FrdReportsView({
           </div>
         </div>
 
-        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #0e7490' }}>
+        <div
+          className="template-card"
+          style={{ padding: 14, borderTop: '3px solid #0e7490', cursor: 'pointer' }}
+          onClick={() => openDrilldown({ title: 'Qualified / Converted / Onboarded Leads', showFinancials: true, extraParams: { bucket: 'aggregate_business' } })}
+          title="Click to view Qualified, Converted & Onboarded leads"
+        >
           <div style={{ fontSize: 10, fontWeight: 700, color: '#0e7490', display: 'flex', alignItems: 'center' }}>
             <span>QUAL / CONV / ONB</span>
             <InfoHint text="Lead counts across Qualified Business, Converted Business, and Onboarded Business." size={12} />
@@ -293,7 +334,12 @@ export default function FrdReportsView({
           </div>
         </div>
 
-        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #10b981' }}>
+        <div
+          className="template-card"
+          style={{ padding: 14, borderTop: '3px solid #10b981', cursor: 'pointer' }}
+          onClick={() => openDrilldown({ title: 'Sales Revenue — Business Leads & Collections', showFinancials: true, extraParams: { bucket: 'sales_revenue' } })}
+          title="Click to view Sales Revenue leads & payment details"
+        >
           <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', display: 'flex', alignItems: 'center' }}>
             <span>SALES REVENUE</span>
             <InfoHint text="Counts & collected revenue across Qualified + Converted + Onboarded leads." size={12} />
@@ -304,7 +350,12 @@ export default function FrdReportsView({
           </div>
         </div>
 
-        <div className="template-card" style={{ padding: 14, borderTop: '3px solid #059669', background: '#f0fdf4' }}>
+        <div
+          className="template-card"
+          style={{ padding: 14, borderTop: '3px solid #059669', background: '#f0fdf4', cursor: 'pointer' }}
+          onClick={() => openDrilldown({ title: 'Admission Revenue — Converted & Onboarded Leads', showFinancials: true, extraParams: { bucket: 'admission_revenue' } })}
+          title="Click to view Admission Revenue leads & payment details"
+        >
           <div style={{ fontSize: 10, fontWeight: 700, color: '#047857', display: 'flex', alignItems: 'center' }}>
             <span>ADMISSION REVENUE</span>
             <InfoHint text="Counts & collected revenue across Converted + Onboarded admissions." size={12} color="#047857" align="right" />
@@ -401,27 +452,53 @@ export default function FrdReportsView({
                           </div>
                           <div style={{ fontSize: 11, color: '#64748b' }}>{r.title}</div>
                         </td>
-                        <td style={{ fontWeight: 700, fontSize: 13 }}>{r.leadsAllocated}</td>
-                        <td style={{ fontWeight: 800, fontSize: 13, color: '#0284c7' }}>
+                        <td
+                          style={{ fontWeight: 700, fontSize: 13, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Leads Allocated`, extraParams: { repId: r.userId } })}
+                          title="Click to view leads"
+                        >
+                          {r.leadsAllocated}
+                        </td>
+                        <td
+                          style={{ fontWeight: 800, fontSize: 13, color: '#0284c7', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Converted Business Leads`, showFinancials: true, extraParams: { repId: r.userId, bucket: 'aggregate_business' } })}
+                          title="Click to view leads"
+                        >
                           {r.conversionRatio ?? 0}%
                         </td>
-                        <td style={{ fontSize: 12 }}>
-                          <div><strong>{r.aggregateCount}</strong> unique lead(s)</div>
+                        <td
+                          style={{ fontSize: 12, cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Aggregate Business Leads`, showFinancials: true, extraParams: { repId: r.userId, bucket: 'aggregate_business' } })}
+                          title="Click to view Aggregate Business leads"
+                        >
+                          <div style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}><strong>{r.aggregateCount}</strong> unique lead(s)</div>
                           <div>Turnover: <strong>{formatINR(r.aggregateTurnover)}</strong></div>
                           <div style={{ color: '#059669' }}>Revenue: <strong>{formatINR(r.aggregateSalesRevenue)}</strong></div>
                         </td>
-                        <td style={{ fontSize: 12 }}>
-                          <div><strong>{r.qualifiedCount}</strong> lead(s)</div>
+                        <td
+                          style={{ fontSize: 12, cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Qualified Business`, showFinancials: true, extraParams: { repId: r.userId, leadStatus: 'QUALIFIED BUSINESS' } })}
+                          title="Click to view Qualified Business leads"
+                        >
+                          <div style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}><strong>{r.qualifiedCount}</strong> lead(s)</div>
                           <div>Fees: {formatINR(r.qualifiedTurnover)}</div>
                           <div style={{ color: '#059669' }}>Paid: {formatINR(r.qualifiedSalesRevenue)}</div>
                         </td>
-                        <td style={{ fontSize: 12 }}>
-                          <div><strong>{r.convertedCount}</strong> lead(s)</div>
+                        <td
+                          style={{ fontSize: 12, cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Converted Business`, showFinancials: true, extraParams: { repId: r.userId, leadStatus: 'CONVERTED BUSINESS' } })}
+                          title="Click to view Converted Business leads"
+                        >
+                          <div style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}><strong>{r.convertedCount}</strong> lead(s)</div>
                           <div>Fees: {formatINR(r.convertedTurnover)}</div>
                           <div style={{ color: '#059669' }}>Paid: {formatINR(r.convertedSalesRevenue)}</div>
                         </td>
-                        <td style={{ fontSize: 12 }}>
-                          <div><strong>{r.onboardedCount}</strong> lead(s)</div>
+                        <td
+                          style={{ fontSize: 12, cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Onboarded Business`, showFinancials: true, extraParams: { repId: r.userId, leadStatus: 'ONBOARDED BUSINESS' } })}
+                          title="Click to view Onboarded Business leads"
+                        >
+                          <div style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}><strong>{r.onboardedCount}</strong> lead(s)</div>
                           <div>Fees: {formatINR(r.onboardedTurnover)}</div>
                           <div style={{ color: '#059669' }}>Paid: {formatINR(r.onboardedSalesRevenue)}</div>
                         </td>
@@ -498,25 +575,51 @@ export default function FrdReportsView({
                           </div>
                           <div style={{ fontSize: 11, color: '#64748b' }}>{r.title}</div>
                         </td>
-                        <td style={{ fontWeight: 700 }}>{r.leadsAllocated}</td>
-                        <td>
-                          <strong style={{ color: '#1b2b6b' }}>{r.aggregateCount}</strong>{' '}
+                        <td
+                          style={{ fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Leads Allocated`, extraParams: { repId: r.userId } })}
+                          title="Click to view allocated leads"
+                        >
+                          {r.leadsAllocated}
+                        </td>
+                        <td
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Aggregate Business Leads`, showFinancials: true, extraParams: { repId: r.userId, bucket: 'aggregate_business' } })}
+                          title="Click to view business leads"
+                        >
+                          <strong style={{ color: '#1b2b6b', textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.aggregateCount}</strong>{' '}
                           <span style={{ fontSize: 11, color: '#0369a1', fontWeight: 700 }}>({r.aggregateRatio}%)</span>
                         </td>
-                        <td>
-                          <strong style={{ color: '#0e7490' }}>{r.businessConversionRatio ?? 0}%</strong>{' '}
+                        <td
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Onboarded Business Leads`, showFinancials: true, extraParams: { repId: r.userId, leadStatus: 'ONBOARDED BUSINESS' } })}
+                          title="Click to view Onboarded Business leads"
+                        >
+                          <strong style={{ color: '#0e7490', textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.businessConversionRatio ?? 0}%</strong>{' '}
                           <span style={{ fontSize: 11, color: '#64748b' }}>({r.onboardedCount}/{r.aggregateCount})</span>
                         </td>
-                        <td>
-                          <strong>{r.qualifiedCount}</strong>{' '}
+                        <td
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Qualified Business`, showFinancials: true, extraParams: { repId: r.userId, leadStatus: 'QUALIFIED BUSINESS' } })}
+                          title="Click to view Qualified leads"
+                        >
+                          <strong style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.qualifiedCount}</strong>{' '}
                           <span style={{ fontSize: 11, color: '#0e7490', fontWeight: 600 }}>({r.qualifiedRatio}%)</span>
                         </td>
-                        <td>
-                          <strong>{r.convertedCount}</strong>{' '}
+                        <td
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Converted Business`, showFinancials: true, extraParams: { repId: r.userId, leadStatus: 'CONVERTED BUSINESS' } })}
+                          title="Click to view Converted leads"
+                        >
+                          <strong style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.convertedCount}</strong>{' '}
                           <span style={{ fontSize: 11, color: '#047857', fontWeight: 600 }}>({r.convertedRatio}%)</span>
                         </td>
-                        <td>
-                          <strong>{r.onboardedCount}</strong>{' '}
+                        <td
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Onboarded Business`, showFinancials: true, extraParams: { repId: r.userId, leadStatus: 'ONBOARDED BUSINESS' } })}
+                          title="Click to view Onboarded leads"
+                        >
+                          <strong style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.onboardedCount}</strong>{' '}
                           <span style={{ fontSize: 11, color: '#15803d', fontWeight: 700 }}>({r.onboardedRatio}%)</span>
                         </td>
                       </tr>
@@ -590,14 +693,62 @@ export default function FrdReportsView({
                             )}
                           </div>
                         </td>
-                        <td style={{ fontWeight: 700 }}>{r.leadsAllocated}</td>
-                        <td style={{ color: '#dc2626', fontWeight: 700 }}>{r.hotCount} <span style={{ fontSize: 10, fontWeight: 500 }}>({r.hotPct}%)</span></td>
-                        <td style={{ color: '#d97706', fontWeight: 700 }}>{r.warmCount} <span style={{ fontSize: 10, fontWeight: 500 }}>({r.warmPct}%)</span></td>
-                        <td style={{ color: '#2563eb', fontWeight: 700 }}>{r.coldCount} <span style={{ fontSize: 10, fontWeight: 500 }}>({r.coldPct}%)</span></td>
-                        <td style={{ color: '#991b1b', fontWeight: 700 }}>{r.lostCount} <span style={{ fontSize: 10, fontWeight: 500 }}>({r.lostPct}%)</span></td>
-                        <td>{r.nonConnectCount} <span style={{ fontSize: 10, color: '#64748b' }}>({r.nonConnectPct}%)</span></td>
-                        <td>{r.nonProspectCount} <span style={{ fontSize: 10, color: '#64748b' }}>({r.nonProspectPct}%)</span></td>
-                        <td>{r.otherCount} <span style={{ fontSize: 10, color: '#64748b' }}>({r.otherPct}%)</span></td>
+                        <td
+                          style={{ fontWeight: 700, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 2 }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Leads Allocated`, extraParams: { repId: r.userId } })}
+                        >
+                          {r.leadsAllocated}
+                        </td>
+                        <td
+                          style={{ color: '#dc2626', fontWeight: 700, cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — HOT Leads`, extraParams: { repId: r.userId, leadStatus: 'HOT' } })}
+                        >
+                          <span style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.hotCount}</span>{' '}
+                          <span style={{ fontSize: 10, fontWeight: 500 }}>({r.hotPct}%)</span>
+                        </td>
+                        <td
+                          style={{ color: '#d97706', fontWeight: 700, cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — WARM Leads`, extraParams: { repId: r.userId, leadStatus: 'WARM' } })}
+                        >
+                          <span style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.warmCount}</span>{' '}
+                          <span style={{ fontSize: 10, fontWeight: 500 }}>({r.warmPct}%)</span>
+                        </td>
+                        <td
+                          style={{ color: '#2563eb', fontWeight: 700, cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — COLD Leads`, extraParams: { repId: r.userId, leadStatus: 'COLD' } })}
+                        >
+                          <span style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.coldCount}</span>{' '}
+                          <span style={{ fontSize: 10, fontWeight: 500 }}>({r.coldPct}%)</span>
+                        </td>
+                        <td
+                          style={{ color: '#991b1b', fontWeight: 700, cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — LOST Leads`, extraParams: { repId: r.userId, leadStatus: 'LOST' } })}
+                        >
+                          <span style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.lostCount}</span>{' '}
+                          <span style={{ fontSize: 10, fontWeight: 500 }}>({r.lostPct}%)</span>
+                        </td>
+                        <td
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — NON-CONNECT Leads`, extraParams: { repId: r.userId, leadStatus: 'NON-CONNECT' } })}
+                        >
+                          <span style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.nonConnectCount}</span>{' '}
+                          <span style={{ fontSize: 10, color: '#64748b' }}>({r.nonConnectPct}%)</span>
+                        </td>
+                        <td
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — NON PROSPECT Leads`, extraParams: { repId: r.userId, leadStatus: 'NON PROSPECT' } })}
+                        >
+                          <span style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.nonProspectCount}</span>{' '}
+                          <span style={{ fontSize: 10, color: '#64748b' }}>({r.nonProspectPct}%)</span>
+                        </td>
+                        <td
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => openDrilldown({ title: `${r.userName} — Other (New & Business) Leads`, showFinancials: true, extraParams: { repId: r.userId, bucket: 'other_status' } })}
+                          title="Click to view New & Business leads"
+                        >
+                          <span style={{ textDecoration: 'underline', textUnderlineOffset: 2 }}>{r.otherCount}</span>{' '}
+                          <span style={{ fontSize: 10, color: '#64748b' }}>({r.otherPct}%)</span>
+                        </td>
                       </tr>
                     ))
                   )}
@@ -607,6 +758,8 @@ export default function FrdReportsView({
           </div>
         </div>
       )}
+
+      <ReportLeadsDrilldownModal request={drilldownReq} onClose={() => setDrilldownReq(null)} />
     </div>
   )
 }
