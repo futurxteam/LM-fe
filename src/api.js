@@ -1,6 +1,6 @@
 // API Service Handler for Backend Communication (Pure Real Backend - No Mocks)
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://lm-be-yx0a.onrender.com/api'
-// const BASE_URL = 'http://localhost:5000/api'
+// const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://lm-be-yx0a.onrender.com/api'
+const BASE_URL = 'http://localhost:5000/api'
 
 // Helper for HTTP requests with automatic token attachment
 async function request(endpoint, options = {}) {
@@ -789,6 +789,57 @@ export const api = {
     })
     const qs = query.toString()
     return await request(`/stats/report-leads${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
+
+  // Lead Management (Duplication Management + Force Status Change + Admin Approval Queue)
+  getDuplicateLeads: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/lead-management/duplicates${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
+
+  searchLeadsForManagement: async (q = '', limit = 30) => {
+    const query = new URLSearchParams()
+    if (q) query.append('q', q)
+    if (limit) query.append('limit', String(limit))
+    return await request(`/lead-management/search?${query.toString()}`, { method: 'GET' })
+  },
+
+  submitDuplicateAction: async payload => {
+    return await request('/lead-management/duplicate-action', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  submitForceStatusChange: async payload => {
+    return await request('/lead-management/status-change', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  getLeadManagementRequests: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'All') query.append(k, v)
+    })
+    const qs = query.toString()
+    return await request(`/lead-management/requests${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
+
+  getPendingLeadManagementCount: async () => {
+    return await request('/lead-management/requests/pending-count', { method: 'GET' })
+  },
+
+  reviewLeadManagementRequest: async (id, payload) => {
+    return await request(`/lead-management/requests/${id}/review`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
   },
 }
 

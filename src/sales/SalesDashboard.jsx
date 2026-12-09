@@ -54,6 +54,7 @@ import AdminAdvancedReports from '../components/AdminAdvancedReports'
 import DiscountReportView from '../components/DiscountReportView'
 import ResponseSlaReportView from '../components/ResponseSlaReportView'
 import PublicLinksView from '../components/PublicLinksView'
+import LeadManagementView from '../components/LeadManagementView'
 import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
@@ -71,6 +72,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
   const isTeamView = location.pathname.includes('/team')
   const isScheduleView = location.pathname.startsWith('/schedule')
   const isPublicLinksView = location.pathname.startsWith('/public-links')
+  const isLeadManagementView = location.pathname.startsWith('/lead-management')
   const isReportsView = location.pathname.startsWith('/reports')
   const isManagerUser = Boolean(user?.isGroupManager || user?.role === 'manager')
   const knownLeadIdsRef = useRef(null)
@@ -296,13 +298,13 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
 
   // Live auto-sync for newly assigned leads without manual page refresh (pauses when a modal is open)
   useEffect(() => {
-    if (isReportsView || isScheduleView || isPublicLinksView) return
+    if (isReportsView || isScheduleView || isPublicLinksView || isLeadManagementView) return
     const timer = setInterval(() => {
       if (activeStepLead || activeStudentModal || showManualLeadModal) return
       loadData(page, { silent: true })
     }, 12000)
     return () => clearInterval(timer)
-  }, [page, statusFilter, searchQuery, isTeamView, isReportsView, isScheduleView, isPublicLinksView, activeStepLead, activeStudentModal, showManualLeadModal])
+  }, [page, statusFilter, searchQuery, isTeamView, isReportsView, isScheduleView, isPublicLinksView, isLeadManagementView, activeStepLead, activeStudentModal, showManualLeadModal])
 
   const showNotify = (type, message) => {
     setNotification({ type, message })
@@ -541,7 +543,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
           </div>
 
           <div
-            className={`nav-item ${!isDashboardView && !isTeamView && !isReportsView && !isScheduleView && !isPublicLinksView ? 'active' : ''}`}
+            className={`nav-item ${!isDashboardView && !isTeamView && !isReportsView && !isScheduleView && !isPublicLinksView && !isLeadManagementView ? 'active' : ''}`}
             onClick={() => {
               setMobileMenuOpen(false)
               navigate('/queue')
@@ -550,7 +552,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
             <span className="nav-item-icon"><PhoneCall size={16} /></span>
             <span>My Outreach Queue</span>
             <span style={{ marginLeft: 'auto', background: '#0284c7', color: '#fff', fontSize: 10, padding: '2px 6px', borderRadius: 10 }}>
-              {!isDashboardView && !isTeamView && !isReportsView && !isScheduleView && !isPublicLinksView ? leads.length : ''}
+              {!isDashboardView && !isTeamView && !isReportsView && !isScheduleView && !isPublicLinksView && !isLeadManagementView ? leads.length : ''}
             </span>
           </div>
 
@@ -591,6 +593,16 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                 <span style={{ marginLeft: 'auto', background: '#8b5cf6', color: '#fff', fontSize: 10, padding: '2px 6px', borderRadius: 10, fontWeight: 700 }}>
                   Manager
                 </span>
+              </div>
+              <div
+                className={`nav-item ${isLeadManagementView ? 'active' : ''}`}
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  navigate('/lead-management')
+                }}
+              >
+                <span className="nav-item-icon"><Layers size={16} /></span>
+                <span>Lead Management</span>
               </div>
               <div
                 className={`nav-item ${isPublicLinksView ? 'active' : ''}`}
@@ -637,6 +649,8 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                       : 'My Dashboard Overview'
                     : isScheduleView
                       ? 'Next Contact & Follow-Up Schedule'
+                      : isLeadManagementView
+                        ? 'Lead Management'
                       : isPublicLinksView
                         ? 'Shareable Public Form Links'
                         : isReportsView
@@ -1808,6 +1822,12 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
               onOpenStep={setActiveStepLead}
               onOpenProfile={setActiveStudentModal}
               onQuickDial={lead => quickMarkStatus(lead, lead.status, 'Call Initiated')}
+              showNotify={showNotify}
+            />
+          ) : isLeadManagementView && (user?.isGroupManager || user?.role === 'manager') ? (
+            <LeadManagementView
+              isAdmin={false}
+              salesReps={roleOverview?.teamRepsReport || []}
               showNotify={showNotify}
             />
           ) : isPublicLinksView && (user?.isGroupManager || user?.role === 'manager') ? (

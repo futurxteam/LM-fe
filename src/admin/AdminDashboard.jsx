@@ -85,6 +85,7 @@ import DiscountReportView from '../components/DiscountReportView'
 import DiscountApprovalsView from '../components/DiscountApprovalsView'
 import ResponseSlaReportView from '../components/ResponseSlaReportView'
 import PublicLinksView from '../components/PublicLinksView'
+import LeadManagementView from '../components/LeadManagementView'
 import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
@@ -114,6 +115,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
     if (path.includes('/pool')) return 'pool'
     if (path.includes('/leads') || path.includes('/all-leads')) return 'all-leads'
     if (path.includes('/discount-approvals')) return 'discount-approvals'
+    if (path.includes('/lead-management')) return 'lead-management'
     if (path.includes('/public-links')) return 'public-links'
     if (path.includes('/reports')) return 'reports'
     if (path.includes('/users') || path.includes('/team')) return 'users'
@@ -141,6 +143,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
     else if (tab === 'pool') navigate('/pool')
     else if (tab === 'all-leads') navigate('/leads')
     else if (tab === 'discount-approvals') navigate('/discount-approvals')
+    else if (tab === 'lead-management') navigate('/lead-management')
     else if (tab === 'public-links') navigate('/public-links')
     else if (tab === 'reports') navigate('/reports')
     else if (tab === 'users') navigate('/users')
@@ -148,6 +151,16 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [pendingDiscountCount, setPendingDiscountCount] = useState(0)
+  const [pendingLeadMgmtCount, setPendingLeadMgmtCount] = useState(0)
+
+  useEffect(() => {
+    api
+      .getPendingLeadManagementCount()
+      .then(res => {
+        if (res?.success) setPendingLeadMgmtCount(res.pendingCount || 0)
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     api
@@ -1872,6 +1885,22 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
           </div>
 
           <div
+            className={`nav-item ${activeTab === 'lead-management' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('lead-management')
+              setMobileMenuOpen(false)
+            }}
+          >
+            <span className="nav-item-icon"><Layers size={16} /></span>
+            <span>Lead Management</span>
+            {pendingLeadMgmtCount > 0 && (
+              <span style={{ marginLeft: 'auto', background: '#dc2626', color: '#fff', fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 10 }}>
+                {pendingLeadMgmtCount}
+              </span>
+            )}
+          </div>
+
+          <div
             className={`nav-item ${activeTab === 'public-links' ? 'active' : ''}`}
             onClick={() => {
               setActiveTab('public-links')
@@ -1983,6 +2012,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                   {activeTab === 'pool' && 'Lead Pool & Allocation'}
                   {activeTab === 'all-leads' && 'Master Company Leads Directory'}
                   {activeTab === 'discount-approvals' && 'Discount Approvals Queue'}
+                  {activeTab === 'lead-management' && 'Lead Management'}
                   {activeTab === 'public-links' && 'Shareable Public Form Links'}
                   {activeTab === 'reports' && 'Reports & Analytics'}
                   {activeTab === 'users' && 'Staff & Admissions Advisors Management'}
@@ -4028,6 +4058,16 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
             <DiscountApprovalsView
               onCountsChanged={setPendingDiscountCount}
               showNotify={showNotify}
+            />
+          )}
+
+          {/* TAB: LEAD MANAGEMENT (Duplication + Force Status Override + Approvals) */}
+          {activeTab === 'lead-management' && (
+            <LeadManagementView
+              isAdmin={true}
+              salesReps={salesReps}
+              showNotify={showNotify}
+              onPendingCountChange={setPendingLeadMgmtCount}
             />
           )}
 

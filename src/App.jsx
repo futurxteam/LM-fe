@@ -123,6 +123,7 @@ export default function App() {
         <Route path="/reports" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/reports/:reportSlug" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/discount-approvals" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
+        <Route path="/lead-management" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/public-links" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/users" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/team" element={<Navigate to="/users" replace />} />
@@ -140,6 +141,7 @@ export default function App() {
       <Route path="/queue" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/schedule" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/team" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
+      <Route path="/lead-management" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/public-links" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/reports" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/reports/:reportSlug" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
