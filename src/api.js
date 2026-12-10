@@ -856,6 +856,18 @@ export const api = {
       body: JSON.stringify({ token }),
     })
   },
+
+  // Manager Team Management (sees only own team) + Pause Approval Request
+  getMyTeamUsers: async () => {
+    return await request('/users/my-team', { method: 'GET' })
+  },
+
+  submitUserPauseRequest: async payload => {
+    return await request('/lead-management/user-pause-request', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
 }
 
 export default api

@@ -149,6 +149,7 @@ export default function App() {
       <Route path="/queue" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/schedule" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/team" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
+      <Route path="/team-management" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/lead-management" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/public-links" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
       <Route path="/reports" element={<SalesDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />

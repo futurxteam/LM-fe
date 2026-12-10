@@ -881,6 +881,21 @@ export default function LeadManagementView({
                               Permanently delete duplicate lead record
                             </div>
                           )}
+                          {(r.requestType === 'USER_PAUSE' || r.requestType === 'USER_RESUME') && (
+                            <div style={{ fontSize: 11.5 }}>
+                              <strong style={{ color: r.requestType === 'USER_PAUSE' ? '#d97706' : '#059669' }}>
+                                {r.requestType === 'USER_PAUSE' ? 'Pause Lead Allocation' : 'Resume Lead Allocation'}
+                              </strong>{' '}
+                              for <strong>{r.targetUserName || r.leadName}</strong>
+                              {(r.pauseStartDate || r.pauseEndDate) && (
+                                <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
+                                  Schedule:{' '}
+                                  {r.pauseStartDate ? new Date(r.pauseStartDate).toLocaleDateString('en-IN') : 'Now'} →{' '}
+                                  {r.pauseEndDate ? new Date(r.pauseEndDate).toLocaleDateString('en-IN') : 'Indefinite'}
+                                </div>
+                              )}
+                            </div>
+                          )}
                           {r.reason && (
                             <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
                               Reason: <em>{r.reason}</em>
