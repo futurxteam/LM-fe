@@ -3,7 +3,7 @@
   "appName": "Futureace CRM",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "hostname": "app.futureaceacademy.com"
   }
 }
-

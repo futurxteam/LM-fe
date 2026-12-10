@@ -841,6 +841,21 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
+
+  // Native Android APK Push Notification FCM Token
+  registerFcmToken: async (token, platform = 'android') => {
+    return await request('/users/fcm-token', {
+      method: 'POST',
+      body: JSON.stringify({ token, platform }),
+    })
+  },
+
+  removeFcmToken: async token => {
+    return await request('/users/fcm-token', {
+      method: 'DELETE',
+      body: JSON.stringify({ token }),
+    })
+  },
 }
 
 export default api

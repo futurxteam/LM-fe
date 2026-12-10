@@ -37,16 +37,20 @@ jobs:
       - name: Determine Version & Tag
         id: version_info
         run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          VERSION_CODE="${{ github.run_number }}"
           if [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${{ github.ref_name }}"
+            VERSION_NAME="${TAG#v}"
           else
-            VERSION=$(node -p "require('./package.json').version")
-            TAG="v$VERSION"
+            TAG="v$PKG_VERSION"
+            VERSION_NAME="$PKG_VERSION"
 
             # Check if tag already exists on remote
             if git rev-parse "$TAG" >/dev/null 2>&1; then
               echo "Tag $TAG already exists locally or remotely. Appending run number..."
-              TAG="v$VERSION-build.${{ github.run_number }}"
+              TAG="v$PKG_VERSION-build.${{ github.run_number }}"
+              VERSION_NAME="$PKG_VERSION-build.${{ github.run_number }}"
             fi
 
             echo "Creating and pushing automated tag $TAG..."
@@ -56,7 +60,14 @@ jobs:
             git push origin "$TAG" || true
           fi
           echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "Using Tag: $TAG"
+          echo "version_name=$VERSION_NAME" >> $GITHUB_OUTPUT
+          echo "version_code=$VERSION_CODE" >> $GITHUB_OUTPUT
+          echo "Using Tag: $TAG (versionCode: $VERSION_CODE, versionName: $VERSION_NAME)"
+
+      - name: Sync Android Version in build.gradle
+        run: |
+          sed -i "s/versionCode [0-9]*/versionCode ${{ steps.version_info.outputs.version_code }}/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${{ steps.version_info.outputs.version_name }}\"/" android/app/build.gradle
 
       - name: Install Frontend Dependencies
         run: npm ci
@@ -110,10 +121,12 @@ jobs:
         with:
           tag_name: ${{ steps.version_info.outputs.tag }}
           name: Futureace CRM ${{ steps.version_info.outputs.tag }}
+          body: |
+            versionCode: ${{ steps.version_info.outputs.version_code }}
+            versionName: ${{ steps.version_info.outputs.version_name }}
           files: android/app/build/outputs/apk/release/FutureaceCRM-*.apk
           generate_release_notes: true
           draft: false
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-

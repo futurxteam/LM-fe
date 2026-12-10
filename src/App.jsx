@@ -5,6 +5,7 @@ import AdminDashboard from './admin/AdminDashboard'
 import SalesDashboard from './sales/SalesDashboard'
 import PublicFormPage from './pages/PublicFormPage'
 import { api } from './api'
+import { initPushNotifications, unregisterPushNotifications } from './services/pushNotifications'
 
 const ADMISSIONS_HOST = 'admissions.futureaceacademy.com'
 const MAIN_WEBSITE_URL = 'https://www.futureaceacademy.com'
@@ -63,12 +64,19 @@ export default function App() {
     }
   }, [])
 
+  useEffect(() => {
+    if (user) {
+      initPushNotifications(route => navigate(route))
+    }
+  }, [user, navigate])
+
   const handleLoginSuccess = (authenticatedUser) => {
     setUser(authenticatedUser)
     navigate('/dashboard', { replace: true })
   }
 
   const handleLogout = () => {
+    unregisterPushNotifications()
     localStorage.removeItem('leadpulse_token')
     localStorage.removeItem('leadpulse_user')
     setUser(null)

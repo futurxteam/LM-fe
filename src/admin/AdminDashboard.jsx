@@ -86,6 +86,7 @@ import DiscountApprovalsView from '../components/DiscountApprovalsView'
 import ResponseSlaReportView from '../components/ResponseSlaReportView'
 import PublicLinksView from '../components/PublicLinksView'
 import LeadManagementView from '../components/LeadManagementView'
+import AppUpdateMenuControl from '../components/AppUpdateMenuControl'
 import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
@@ -1960,6 +1961,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
         </div>
 
         <div className="sidebar-footer" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <AppUpdateMenuControl showNotify={showNotify} />
           <button
             type="button"
             onClick={() => {

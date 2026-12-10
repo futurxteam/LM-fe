@@ -55,6 +55,7 @@ import DiscountReportView from '../components/DiscountReportView'
 import ResponseSlaReportView from '../components/ResponseSlaReportView'
 import PublicLinksView from '../components/PublicLinksView'
 import LeadManagementView from '../components/LeadManagementView'
+import AppUpdateMenuControl from '../components/AppUpdateMenuControl'
 import TeamShiftsPanel from '../components/TeamShiftsPanel'
 import OvertimeReportView from '../components/OvertimeReportView'
 import DemographicsReportView from '../components/DemographicsReportView'
@@ -620,6 +621,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
 
         {/* Logout */}
         <div className="sidebar-footer">
+          <AppUpdateMenuControl showNotify={showNotify} />
           <button className="btn-sidebar-logout" onClick={onLogout}>
             <LogOut size={14} />
             <span>Sign Out</span>
