@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Users,
   RefreshCw,
@@ -27,6 +27,11 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
   const [pauseModal, setPauseModal] = useState(null) // { member, action: 'pause'|'resume', mode: 'immediate'|'scheduled', pauseStartDate, pauseEndDate, reason }
   const [submittingPause, setSubmittingPause] = useState(false)
 
+  const showNotifyRef = useRef(showNotify)
+  useEffect(() => {
+    showNotifyRef.current = showNotify
+  }, [showNotify])
+
   const loadTeam = useCallback(async () => {
     setLoading(true)
     try {
@@ -45,11 +50,11 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
         setPauseRequests(onlyPauseReqs)
       }
     } catch (err) {
-      showNotify?.('error', err.message || 'Failed to load team members')
+      showNotifyRef.current?.('error', err.message || 'Failed to load team members')
     } finally {
       setLoading(false)
     }
-  }, [showNotify])
+  }, [])
 
   useEffect(() => {
     loadTeam()

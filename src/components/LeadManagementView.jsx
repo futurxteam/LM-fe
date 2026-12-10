@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Copy,
   RefreshCw,
@@ -73,18 +73,25 @@ export default function LeadManagementView({
   const [requests, setRequests] = useState([])
   const [reviewingId, setReviewingId] = useState(null)
 
+  const showNotifyRef = useRef(showNotify)
+  const onPendingCountChangeRef = useRef(onPendingCountChange)
+  useEffect(() => {
+    showNotifyRef.current = showNotify
+    onPendingCountChangeRef.current = onPendingCountChange
+  }, [showNotify, onPendingCountChange])
+
   const loadPendingCount = useCallback(async () => {
     try {
       const res = await api.getPendingLeadManagementCount()
       if (res?.success) {
         const cnt = res.pendingCount || 0
         setPendingCount(cnt)
-        onPendingCountChange?.(cnt)
+        onPendingCountChangeRef.current?.(cnt)
       }
     } catch {
       // silent
     }
-  }, [onPendingCountChange])
+  }, [])
 
   useEffect(() => {
     loadPendingCount()
@@ -102,11 +109,11 @@ export default function LeadManagementView({
         })
       }
     } catch (err) {
-      showNotify?.('error', err.message || 'Failed to load duplicate leads')
+      showNotifyRef.current?.('error', err.message || 'Failed to load duplicate leads')
     } finally {
       setDupLoading(false)
     }
-  }, [dupMode, dupSearch, showNotify])
+  }, [dupMode, dupSearch])
 
   useEffect(() => {
     if (activeSection === 'duplicates') loadDuplicates()
@@ -128,12 +135,12 @@ export default function LeadManagementView({
           setSearchResults(res.leads || [])
         }
       } catch (err) {
-        showNotify?.('error', err.message || 'Failed to search leads')
+        showNotifyRef.current?.('error', err.message || 'Failed to search leads')
       } finally {
         setStatusLoading(false)
       }
     },
-    [statusSearch, showNotify]
+    [statusSearch]
   )
 
   const loadRequests = useCallback(async () => {
@@ -144,14 +151,14 @@ export default function LeadManagementView({
         setRequests(res.requests || [])
         const cnt = res.pendingCount || 0
         setPendingCount(cnt)
-        onPendingCountChange?.(cnt)
+        onPendingCountChangeRef.current?.(cnt)
       }
     } catch (err) {
-      showNotify?.('error', err.message || 'Failed to load approval requests')
+      showNotifyRef.current?.('error', err.message || 'Failed to load approval requests')
     } finally {
       setReqLoading(false)
     }
-  }, [reqFilter, showNotify, onPendingCountChange])
+  }, [reqFilter])
 
   useEffect(() => {
     if (activeSection === 'requests') loadRequests()
