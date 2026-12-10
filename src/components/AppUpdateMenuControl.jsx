@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { Download, RefreshCw, X, Sparkles } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Download, RefreshCw, X } from 'lucide-react'
 import {
   isNativeApk,
   getInstalledAppVersion,
@@ -10,6 +11,8 @@ import {
 /**
  * APK-Only Sidebar Version Badge + Auto/Manual Update Available Popup.
  * Renders nothing on web browsers (Capacitor.isNativePlatform() === false).
+ * Uses createPortal(document.body) so the popup always appears centered on mobile
+ * even when the sidebar drawer is closed (transform: translateX(-100%)).
  */
 export default function AppUpdateMenuControl({ showNotify = null }) {
   const native = isNativeApk()
@@ -27,21 +30,27 @@ export default function AppUpdateMenuControl({ showNotify = null }) {
       if (!cancelled && v) setInstalled(v)
     })
 
-    checkForAppUpdate()
-      .then(res => {
-        if (cancelled || !res?.supported) return
-        setUpdateInfo(res)
-        if (res.updateAvailable) {
-          const dismissedTag = sessionStorage.getItem('futureace_dismissed_update_tag')
-          if (dismissedTag !== res.latestVersion) {
-            setShowModal(true)
+    const runAutoCheck = () => {
+      checkForAppUpdate()
+        .then(res => {
+          if (cancelled || !res?.supported) return
+          setUpdateInfo(res)
+          if (res.updateAvailable) {
+            const dismissedKey = `${res.latestVersion}_${res.latestCode || 0}`
+            if (sessionStorage.getItem('futureace_dismissed_update') !== dismissedKey) {
+              setShowModal(true)
+            }
           }
-        }
-      })
-      .catch(() => {})
+        })
+        .catch(() => {})
+    }
+
+    // Small delay so app finishes initial mount cleanly on Android
+    const timer = setTimeout(runAutoCheck, 800)
 
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
   }, [native])
 
@@ -69,9 +78,9 @@ export default function AppUpdateMenuControl({ showNotify = null }) {
     setInstalling(true)
     try {
       await installAppUpdate(updateInfo.downloadUrl)
-      showNotify?.('success', 'Update downloaded — follow Android prompt to install.')
+      showNotify?.('success', 'Update ready — follow the prompt to finish updating.')
     } catch (err) {
-      showNotify?.('error', err.message || 'Failed to download or install update.')
+      showNotify?.('error', err.message || 'Unable to update right now. Please try again.')
     } finally {
       setInstalling(false)
     }
@@ -79,12 +88,152 @@ export default function AppUpdateMenuControl({ showNotify = null }) {
 
   const handleDismiss = () => {
     if (updateInfo?.latestVersion) {
-      sessionStorage.setItem('futureace_dismissed_update_tag', updateInfo.latestVersion)
+      const dismissedKey = `${updateInfo.latestVersion}_${updateInfo.latestCode || 0}`
+      sessionStorage.setItem('futureace_dismissed_update', dismissedKey)
     }
     setShowModal(false)
   }
 
   const hasUpdate = Boolean(updateInfo?.updateAvailable)
+
+  const modalNode =
+    showModal && updateInfo?.updateAvailable
+      ? createPortal(
+          <div
+            onClick={handleDismiss}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 9999,
+              background: 'rgba(15, 23, 42, 0.45)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 18,
+            }}
+          >
+            <div
+              onClick={e => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: 360,
+                background: '#ffffff',
+                borderRadius: 14,
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 16px 40px rgba(15, 23, 42, 0.18)',
+                padding: '20px 20px 16px',
+                color: '#0f172a',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#0f172a' }}>
+                    Update Available
+                  </h3>
+                  <div style={{ fontSize: 12, color: '#64748b', marginTop: 3 }}>
+                    Futureace CRM <strong>{updateInfo.latestVersion}</strong> is ready to install.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDismiss}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#64748b',
+                    cursor: 'pointer',
+                    padding: 2,
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div
+                style={{
+                  marginTop: 14,
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: 12,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 10.5, color: '#64748b' }}>Current</div>
+                  <div style={{ fontWeight: 700, color: '#334155' }}>v{updateInfo.currentVersion}</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: 10.5, color: '#059669' }}>New</div>
+                  <div style={{ fontWeight: 800, color: '#059669' }}>{updateInfo.latestVersion}</div>
+                </div>
+              </div>
+
+              {installing && (
+                <div
+                  style={{
+                    marginTop: 12,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: '#ecfdf5',
+                    border: '1px solid #a7f3d0',
+                    color: '#065f46',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    textAlign: 'center',
+                  }}
+                >
+                  Updating, please wait...
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+                <button
+                  type="button"
+                  onClick={handleDismiss}
+                  disabled={installing}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 8,
+                    border: '1px solid #cbd5e1',
+                    background: '#ffffff',
+                    color: '#334155',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Later
+                </button>
+                <button
+                  type="button"
+                  onClick={handleInstall}
+                  disabled={installing}
+                  style={{
+                    padding: '8px 16px',
+                    borderRadius: 8,
+                    border: 'none',
+                    background: '#059669',
+                    color: '#ffffff',
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Download size={14} />
+                  <span>{installing ? 'Updating, please wait...' : 'Update Now'}</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null
 
   return (
     <>
@@ -111,7 +260,7 @@ export default function AppUpdateMenuControl({ showNotify = null }) {
         title="Tap to check for Futureace CRM APK updates"
       >
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          {hasUpdate ? <Sparkles size={13} color="#34d399" /> : <RefreshCw size={12} />}
+          <RefreshCw size={12} />
           <span>App v{installed.versionName}</span>
         </span>
         {hasUpdate ? (
@@ -132,109 +281,7 @@ export default function AppUpdateMenuControl({ showNotify = null }) {
         )}
       </button>
 
-      {showModal && updateInfo?.updateAvailable && (
-        <div
-          className="modal-overlay"
-          style={{ zIndex: 2000 }}
-          onClick={handleDismiss}
-        >
-          <div
-            className="modal-card"
-            style={{ maxWidth: 420, width: '92%', overflow: 'hidden' }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="modal-header" style={{ background: '#0f172a', color: '#fff', padding: '14px 16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Sparkles size={18} color="#34d399" />
-                <div>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Update Available</h3>
-                  <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>
-                    Futureace CRM {updateInfo.latestVersion}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleDismiss}
-                style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', padding: 4 }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 8,
-                  padding: '10px 12px',
-                  fontSize: 12,
-                }}
-              >
-                <div>
-                  <div style={{ color: '#64748b', fontSize: 10.5 }}>Current Version</div>
-                  <div style={{ fontWeight: 700, color: '#334155' }}>
-                    v{updateInfo.currentVersion} (#{updateInfo.currentCode})
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ color: '#059669', fontSize: 10.5 }}>New Version</div>
-                  <div style={{ fontWeight: 800, color: '#059669' }}>
-                    {updateInfo.latestVersion}
-                  </div>
-                </div>
-              </div>
-
-              {updateInfo.releaseNotes && (
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: '#475569',
-                    background: '#f8fafc',
-                    borderRadius: 8,
-                    padding: '10px 12px',
-                    maxHeight: 140,
-                    overflowY: 'auto',
-                    whiteSpace: 'pre-wrap',
-                    lineHeight: 1.5,
-                  }}
-                >
-                  {updateInfo.releaseNotes}
-                </div>
-              )}
-
-              <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                Tap <strong>Update Now</strong> to download and install the latest Futureace CRM APK directly on your device.
-              </div>
-            </div>
-
-            <div className="modal-footer" style={{ padding: '10px 16px', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" className="btn-pulse-secondary" onClick={handleDismiss} disabled={installing}>
-                Later
-              </button>
-              <button
-                type="button"
-                className="btn-pulse"
-                onClick={handleInstall}
-                disabled={installing}
-                style={{
-                  background: '#059669',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <Download size={14} />
-                <span>{installing ? 'Downloading APK...' : 'Update Now'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {modalNode}
     </>
   )
 }
-

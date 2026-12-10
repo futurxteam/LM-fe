@@ -80,6 +80,15 @@ jobs:
       - name: Sync with Capacitor Android
         run: npx cap sync android
 
+      - name: Configure Firebase google-services.json
+        run: |
+          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" ]; then
+            echo "Decoding google-services.json from GitHub Secrets..."
+            echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > android/app/google-services.json
+          else
+            echo "Warning: GOOGLE_SERVICES_JSON_BASE64 secret not set; FCM push notifications will be disabled in this APK."
+          fi
+
       - name: Configure Keystore Signing
         run: |
           if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
