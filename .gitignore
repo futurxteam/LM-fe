@@ -37,3 +37,11 @@ Thumbs.db
 *.sln
 *.sw?
 
+# Android / Capacitor secrets & build outputs
+android/keystore.properties
+android/app/*.jks
+android/app/build/
+android/.gradle/
+android/local.properties
+
+

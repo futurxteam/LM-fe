@@ -1,0 +1,9 @@
+{
+  "appId": "com.futureace.crm",
+  "appName": "Futureace CRM",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
+
