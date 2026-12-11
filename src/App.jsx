@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 import Login from './Login'
 import AdminDashboard from './admin/AdminDashboard'
 import SalesDashboard from './sales/SalesDashboard'
+import MarketingDashboard from './marketing/MarketingDashboard'
 import PublicFormPage from './pages/PublicFormPage'
 import { api } from './api'
 import { initPushNotifications, unregisterPushNotifications } from './services/pushNotifications'
@@ -135,6 +136,17 @@ export default function App() {
         <Route path="/public-links" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/users" element={<AdminDashboard user={user} onLogout={handleLogout} onUserUpdated={setUser} />} />
         <Route path="/team" element={<Navigate to="/users" replace />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Routes>
+    )
+  }
+
+  if (user.role === 'marketing') {
+    return (
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<MarketingDashboard user={user} onLogout={handleLogout} />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     )

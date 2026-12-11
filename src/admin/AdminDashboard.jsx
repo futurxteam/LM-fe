@@ -1530,7 +1530,13 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
       email: u.email || '',
       password: '',
       role: u.role || 'sales',
-      title: u.title || (u.role === 'admin' ? 'Administrator' : 'Admissions Counselor'),
+      title:
+        u.title ||
+        (u.role === 'admin'
+          ? 'Administrator'
+          : u.role === 'marketing'
+            ? 'Marketing Executive'
+            : 'Admissions Counselor'),
       specialty: u.specialty || 'Healthcare Admissions',
       groupId: u.groupId || '',
       active: u.active !== false,
@@ -5028,6 +5034,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       >
                         <option value="all">All Roles</option>
                         <option value="sales">Sales Advisors Only</option>
+                        <option value="marketing">Marketing Only</option>
                         <option value="admin">Administrators Only</option>
                       </select>
 
@@ -5190,8 +5197,20 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                                       <span
                                         className="rep-avatar"
                                         style={{
-                                          background: !u.active ? '#e2e8f0' : u.role === 'admin' ? '#ede9fe' : '#e0f2fe',
-                                          color: !u.active ? '#475569' : u.role === 'admin' ? '#6d28d9' : '#0369a1',
+                                          background: !u.active
+                                            ? '#e2e8f0'
+                                            : u.role === 'admin'
+                                              ? '#ede9fe'
+                                              : u.role === 'marketing'
+                                                ? '#e0f2fe'
+                                                : '#e0f2fe',
+                                          color: !u.active
+                                            ? '#475569'
+                                            : u.role === 'admin'
+                                              ? '#6d28d9'
+                                              : u.role === 'marketing'
+                                                ? '#0284c7'
+                                                : '#0369a1',
                                         }}
                                       >
                                         {u.avatar || 'SR'}
@@ -5216,13 +5235,27 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                                         fontWeight: 700,
                                         padding: '3px 8px',
                                         borderRadius: 12,
-                                        background: u.role === 'admin' ? '#ede9fe' : '#dcfce7',
-                                        color: u.role === 'admin' ? '#6d28d9' : '#15803d',
+                                        background:
+                                          u.role === 'admin'
+                                            ? '#ede9fe'
+                                            : u.role === 'marketing'
+                                              ? '#e0f2fe'
+                                              : '#dcfce7',
+                                        color:
+                                          u.role === 'admin'
+                                            ? '#6d28d9'
+                                            : u.role === 'marketing'
+                                              ? '#0369a1'
+                                              : '#15803d',
                                         display: 'inline-block',
                                         marginBottom: 3,
                                       }}
                                     >
-                                      {u.role === 'admin' ? 'Administrator' : 'Sales Advisor'}
+                                      {u.role === 'admin'
+                                        ? 'Administrator'
+                                        : u.role === 'marketing'
+                                          ? 'Marketing'
+                                          : 'Sales Advisor'}
                                     </span>
                                     <div style={{ fontSize: 11, color: '#475569', fontWeight: 500 }}>
                                       {u.title}
@@ -7837,6 +7870,46 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       </div>
                       <p style={{ margin: 0, fontSize: 11, color: '#64748b', paddingLeft: 24 }}>
                         Full access to overview stats, pool distribution, Meta integration, and user administration.
+                      </p>
+                    </div>
+
+                    <div
+                      onClick={() =>
+                        setUserFormData({
+                          ...userFormData,
+                          role: 'marketing',
+                          title:
+                            !userFormData.title ||
+                            userFormData.title === 'Admissions Counselor' ||
+                            userFormData.title === 'Administrator'
+                              ? 'Marketing Executive'
+                              : userFormData.title,
+                        })
+                      }
+                      style={{
+                        border: userFormData.role === 'marketing' ? '2px solid #0284c7' : '1px solid #e2e8f0',
+                        background: userFormData.role === 'marketing' ? '#f0f9ff' : '#ffffff',
+                        padding: '12px 14px',
+                        borderRadius: 10,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                        <div
+                          style={{
+                            width: 16,
+                            height: 16,
+                            borderRadius: '50%',
+                            border: userFormData.role === 'marketing' ? '5px solid #0284c7' : '2px solid #cbd5e1',
+                          }}
+                        />
+                        <span style={{ fontSize: 13, fontWeight: 700, color: userFormData.role === 'marketing' ? '#0369a1' : '#1e293b' }}>
+                          Marketing
+                        </span>
+                      </div>
+                      <p style={{ margin: 0, fontSize: 11, color: '#64748b', paddingLeft: 24 }}>
+                        Demographics Report panel only (company-wide audience insights; excluded from lead allocation).
                       </p>
                     </div>
                   </div>
