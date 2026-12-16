@@ -177,10 +177,12 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   const [masterLeads, setMasterLeads] = useState([])
   const [salesReps, setSalesReps] = useState([])
   const [stats, setStats] = useState(null)
-  const [dashPeriod, setDashPeriod] = useState('current_month') // 'current_month' | 'till_date' | 'custom'
+  const [dashPeriod, setDashPeriod] = useState('current_month') // 'today' | 'current_month' | 'till_date' | 'custom'
   const [dashFromDate, setDashFromDate] = useState('')
   const [dashToDate, setDashToDate] = useState('')
-  const [masterPeriod, setMasterPeriod] = useState('current_month') // 'current_month' | 'till_date' | 'custom'
+  const dashFilterRef = useRef({ period: 'current_month', fromDate: '', toDate: '' })
+  dashFilterRef.current = { period: dashPeriod, fromDate: dashFromDate, toDate: dashToDate }
+  const [masterPeriod, setMasterPeriod] = useState('current_month') // 'today' | 'current_month' | 'till_date' | 'custom'
   const [masterFromDate, setMasterFromDate] = useState('')
   const [masterToDate, setMasterToDate] = useState('')
   const [eligibleLeadsPopup, setEligibleLeadsPopup] = useState(null) // { name, eligibleAmount, leads: [] }
@@ -442,7 +444,17 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
       loadUsers()
       loadCounselorGroups()
     } else if (activeTab === 'reports') {
-      api.getStats().then(setStats).catch(() => { })
+      const f = dashFilterRef.current
+      if (!(f.period === 'custom' && (!f.fromDate || !f.toDate))) {
+        api
+          .getStats({
+            period: f.period,
+            fromDate: f.period === 'custom' ? f.fromDate : '',
+            toDate: f.period === 'custom' ? f.toDate : '',
+          })
+          .then(setStats)
+          .catch(() => {})
+      }
     }
   }, [activeTab])
 
@@ -493,9 +505,22 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   ) => {
     if (!isBackgroundPoll) setLoading(true)
     try {
-      const effectivePeriod = periodOverride?.period || dashPeriod
-      const effectiveFrom = periodOverride?.fromDate !== undefined ? periodOverride.fromDate : (effectivePeriod === 'custom' ? dashFromDate : '')
-      const effectiveTo = periodOverride?.toDate !== undefined ? periodOverride.toDate : (effectivePeriod === 'custom' ? dashToDate : '')
+      const curFilter = dashFilterRef.current
+      const effectivePeriod = periodOverride?.period || curFilter.period
+      const effectiveFrom =
+        periodOverride?.fromDate !== undefined
+          ? periodOverride.fromDate
+          : effectivePeriod === 'custom'
+            ? curFilter.fromDate
+            : ''
+      const effectiveTo =
+        periodOverride?.toDate !== undefined
+          ? periodOverride.toDate
+          : effectivePeriod === 'custom'
+            ? curFilter.toDate
+            : ''
+      const skipStatsFetch = effectivePeriod === 'custom' && (!effectiveFrom || !effectiveTo)
+
       const [poolData, repsData, statsData] = await Promise.all([
         api.getLeads({
           poolOnly: true,
@@ -504,11 +529,13 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
           search: targetPoolSearch && targetPoolSearch.trim() ? targetPoolSearch.trim() : undefined,
         }),
         api.getSalesReps(),
-        api.getStats({
-          period: effectivePeriod,
-          fromDate: effectiveFrom,
-          toDate: effectiveTo,
-        }),
+        skipStatsFetch
+          ? Promise.resolve(undefined)
+          : api.getStats({
+              period: effectivePeriod,
+              fromDate: effectiveFrom,
+              toDate: effectiveTo,
+            }),
       ])
 
       const list = Array.isArray(poolData) ? poolData : (poolData?.leads || [])
@@ -518,7 +545,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
       setPoolTotalCount(pTotal)
       setPoolTotalPages(pPages)
       setSalesReps(repsData || [])
-      setStats(statsData || null)
+      if (statsData !== undefined) {
+        setStats(statsData || null)
+      }
       if (repsData && repsData.length > 0 && !selectedRepId) {
         setSelectedRepId(repsData[0].id)
       }
@@ -2135,6 +2164,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       <Calendar size={14} color="#0284c7" /> Period:
                     </span>
                     {[
+                      { id: 'today', label: 'Today' },
                       { id: 'current_month', label: 'Current Month' },
                       { id: 'till_date', label: 'Till Now' },
                       { id: 'custom', label: 'Custom Range' },
@@ -3482,6 +3512,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                     <Calendar size={14} color="#0284c7" /> Period:
                   </span>
                   {[
+                    { id: 'today', label: 'Today' },
                     { id: 'current_month', label: 'Current Month' },
                     { id: 'till_date', label: 'Till Now' },
                     { id: 'custom', label: 'Custom Range' },
@@ -3532,7 +3563,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                   )}
                 </div>
                 <div style={{ fontSize: 11, color: '#64748b' }}>
-                  Showing: <strong style={{ color: '#0f172a' }}>{masterPeriod === 'current_month' ? 'Current Month' : masterPeriod === 'till_date' ? 'Till Now' : `${masterFromDate || '...'} to ${masterToDate || '...'}`}</strong>
+                  Showing: <strong style={{ color: '#0f172a' }}>{masterPeriod === 'today' ? 'Today' : masterPeriod === 'current_month' ? 'Current Month' : masterPeriod === 'till_date' ? 'Till Now' : `${masterFromDate || '...'} to ${masterToDate || '...'}`}</strong>
                 </div>
               </div>
 

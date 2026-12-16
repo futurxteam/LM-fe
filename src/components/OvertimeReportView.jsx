@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { Clock, AlertTriangle, RefreshCw, ChevronRight, ArrowLeft, Layers, Settings } from 'lucide-react'
 import { api } from '../api'
 import TeamShiftsPanel from './TeamShiftsPanel'
@@ -13,6 +13,9 @@ export default function OvertimeReportView({ showToast }) {
   const [selectedRep, setSelectedRep] = useState(null)
   const [showShiftsModal, setShowShiftsModal] = useState(false)
 
+  const showToastRef = useRef(showToast)
+  showToastRef.current = showToast
+
   const loadReport = useCallback(async () => {
     setLoading(true)
     try {
@@ -21,11 +24,11 @@ export default function OvertimeReportView({ showToast }) {
         setData(res)
       }
     } catch (err) {
-      showToast?.(err.message || 'Failed to load Shift & Time Sets Report', 'error')
+      showToastRef.current?.(err.message || 'Failed to load Shift & Time Sets Report', 'error')
     } finally {
       setLoading(false)
     }
-  }, [period, fromDate, toDate, showToast])
+  }, [period, fromDate, toDate])
 
   useEffect(() => {
     if (period === 'custom' && (!fromDate || !toDate)) return

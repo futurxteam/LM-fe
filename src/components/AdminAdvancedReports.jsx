@@ -321,6 +321,7 @@ export default function AdminAdvancedReports({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <div style={{ display: 'inline-flex', gap: 4, background: '#f1f5f9', padding: 3, borderRadius: 8 }}>
             {[
+              { id: 'today', label: 'Today' },
               { id: 'current_month', label: 'Current Month' },
               { id: 'till_date', label: 'Till Now' },
               { id: 'custom', label: 'Custom Range' },

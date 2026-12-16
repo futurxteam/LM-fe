@@ -871,6 +871,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                         <Calendar size={14} color="#0284c7" /> Period:
                       </span>
                       {[
+                        { id: 'today', label: 'Today' },
                         { id: 'current_month', label: 'Current Month' },
                         { id: 'till_date', label: 'Till Now' },
                         { id: 'custom', label: 'Custom Range' },

@@ -142,6 +142,7 @@ export default function IncentiveReportView({ onBack = null, showNotify = null, 
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           {[
+            { id: 'today', label: 'Today' },
             { id: 'current_month', label: 'Monthly' },
             { id: 'till_date', label: 'Till Now' },
             { id: 'custom', label: 'Custom Range' },

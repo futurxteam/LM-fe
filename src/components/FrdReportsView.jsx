@@ -88,6 +88,7 @@ export default function FrdReportsView({
   }
 
   useEffect(() => {
+    if (period === 'custom' && (!fromDate || !toDate)) return
     loadData()
   }, [period, fromDate, toDate, dateBasis, milestoneMode, repId, groupId, programName, source])
 
@@ -134,6 +135,7 @@ export default function FrdReportsView({
           {/* Period Presets: Current Month / Till Date / Custom */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {[
+              { id: 'today', label: 'Today' },
               { id: 'current_month', label: 'Current Month' },
               { id: 'till_date', label: 'Till Date / Aggregate' },
               { id: 'custom', label: 'Custom Date Range' },

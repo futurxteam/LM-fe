@@ -78,6 +78,7 @@ export default function ResponseSlaReportView({ isManagerScoped = false, onBack,
   }
 
   useEffect(() => {
+    if (period === 'custom' && (!fromDate || !toDate)) return
     setPage(1)
     loadData(1, limit)
   }, [period, fromDate, toDate, priorityBucket, contactStatus, repId, groupId, limit])

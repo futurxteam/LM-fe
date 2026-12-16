@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import {
   PieChart,
   Filter,
@@ -32,6 +32,9 @@ export default function DemographicsReportView({ showToast }) {
   const [drillPage, setDrillPage] = useState(1)
   const [drillPagination, setDrillPagination] = useState({ page: 1, limit: 30, total: 0, totalPages: 1 })
 
+  const showToastRef = useRef(showToast)
+  showToastRef.current = showToast
+
   const loadReport = useCallback(async () => {
     setLoading(true)
     try {
@@ -40,11 +43,11 @@ export default function DemographicsReportView({ showToast }) {
         setData(res)
       }
     } catch (err) {
-      showToast?.(err.message || 'Failed to load Demographics Report', 'error')
+      showToastRef.current?.(err.message || 'Failed to load Demographics Report', 'error')
     } finally {
       setLoading(false)
     }
-  }, [period, fromDate, toDate, source, showToast])
+  }, [period, fromDate, toDate, source])
 
   useEffect(() => {
     if (period === 'custom' && (!fromDate || !toDate)) return

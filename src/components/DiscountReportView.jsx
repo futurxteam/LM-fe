@@ -61,6 +61,7 @@ export default function DiscountReportView({ isManagerScoped = false, onBack, sh
   }
 
   useEffect(() => {
+    if (period === 'custom' && (!fromDate || !toDate)) return
     loadData()
   }, [period, fromDate, toDate, status, repId, groupId, programName])
 
@@ -200,6 +201,7 @@ export default function DiscountReportView({ isManagerScoped = false, onBack, sh
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {[
+              { id: 'today', label: 'Today' },
               { id: 'current_month', label: 'Current Month' },
               { id: 'last_month', label: 'Last Month' },
               { id: 'till_date', label: 'Till Date' },
