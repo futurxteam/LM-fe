@@ -8,14 +8,23 @@ import {
   AlertCircle,
   Bell,
   Send,
-  Webhook,
+  Radio,
+  Key,
+  Volume2,
+  RotateCcw,
+  Zap,
+  Layers,
+  List,
+  Tag,
+  Eye,
+  ShieldCheck,
   Sliders,
-  Users,
   ChevronDown,
   ChevronRight,
   Search,
 } from 'lucide-react'
 import { api } from '../api'
+import { playChime, requestNotificationPermission, sendDesktopNotification } from '../utils/alertUtils'
 
 export default function MetaConfigModal({
   open = false,
@@ -52,6 +61,9 @@ export default function MetaConfigModal({
   const [syncingMetaLeads, setSyncingMetaLeads] = useState(false)
   const [testingTelegram, setTestingTelegram] = useState(false)
   const [testingWebhook, setTestingWebhook] = useState(false)
+  const [browserPermissionState, setBrowserPermissionState] = useState(
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  )
 
   // Form Leads Preview & Selective Import
   const [showFormPreviewModal, setShowFormPreviewModal] = useState(false)
@@ -160,12 +172,11 @@ export default function MetaConfigModal({
         setMetaTab('forms')
         const warn = [res.adAccountWarning, res.leadLookupWarning].filter(Boolean).join(' • ')
         if (warn) setMetaCampaignNotice(warn)
-        notify(
-          `Connected! Found ${res.forms.length} Lead Ads forms${
-            typeof res.mappedCampaignsCount === 'number' ? ` (${res.mappedCampaignsCount} linked to campaigns)` : ''
-          }.`,
-          'success'
-        )
+        const mappedText =
+          typeof res.mappedCampaignsCount === 'number'
+            ? ` (${res.mappedCampaignsCount} linked to campaigns)`
+            : ''
+        notify(`Connected! Found ${res.forms.length} Lead Ads forms${mappedText}.`, 'success')
         const confRes = await api.getMetaConfig()
         if (confRes?.config) setMetaConfig(confRes.config)
       }
@@ -173,6 +184,58 @@ export default function MetaConfigModal({
       notify(err.message || 'Failed to fetch forms from Meta Graph API', 'error')
     } finally {
       setFetchingMetaForms(false)
+    }
+  }
+
+  const handleToggleForm = formId => {
+    setMetaForms(prev => prev.map(f => (f.formId === formId ? { ...f, active: !f.active } : f)))
+  }
+
+  const handleToggleCampaignForms = (formIds, targetActive) => {
+    const idSet = new Set(formIds.map(String))
+    setMetaForms(prev => prev.map(f => (idSet.has(String(f.formId)) ? { ...f, active: targetActive } : f)))
+  }
+
+  const toggleMetaCampaignCollapse = groupKey => {
+    setExpandedMetaCampaigns(prev => ({
+      ...prev,
+      [groupKey]: !prev[groupKey],
+    }))
+  }
+
+  const handleSelectAllForms = activeState => {
+    setMetaForms(prev => prev.map(f => ({ ...f, active: activeState })))
+  }
+
+  const handleSaveFormsSelection = async formsOverride => {
+    setSavingMetaForms(true)
+    try {
+      const sourceForms = Array.isArray(formsOverride) ? formsOverride : metaForms
+      const activeRepIdSet = new Set(salesReps.map(r => String(r.id || r._id)))
+      const cleanedForms = sourceForms.map(f => {
+        const isPool = Boolean(f.routeToPool)
+        const rawIds = Array.isArray(f.assignedCounselorIds) ? f.assignedCounselorIds.map(String) : []
+        const validIds = Array.from(new Set(rawIds.filter(id => activeRepIdSet.has(id))))
+        return {
+          ...f,
+          routeToPool: isPool,
+          assignedCounselorIds: isPool ? [] : validIds.length >= salesReps.length ? [] : validIds,
+        }
+      })
+      const res = await api.saveSelectedForms(cleanedForms)
+      notify(res.message || 'Active form selection saved!', 'success')
+      setMetaForms(cleanedForms)
+      const confRes = await api.getMetaConfig()
+      if (confRes?.config) {
+        setMetaConfig(confRes.config)
+        if (Array.isArray(confRes.config.selectedForms)) {
+          setMetaForms(confRes.config.selectedForms)
+        }
+      }
+    } catch (err) {
+      notify(err.message || 'Failed to save forms selection', 'error')
+    } finally {
+      setSavingMetaForms(false)
     }
   }
 
@@ -205,45 +268,6 @@ export default function MetaConfigModal({
       return rep ? `${rep.name} (Direct 100%)` : '1 Counselor'
     }
     return `${ids.length} Counselors (Round-Robin)`
-  }
-
-  const handleToggleForm = formId => {
-    setMetaForms(prev => prev.map(f => (f.formId === formId ? { ...f, active: !f.active } : f)))
-  }
-
-  const handleToggleCampaignForms = (formIds, targetActive) => {
-    const idSet = new Set(formIds.map(String))
-    setMetaForms(prev => prev.map(f => (idSet.has(String(f.formId)) ? { ...f, active: targetActive } : f)))
-  }
-
-  const handleSaveFormsSelection = async (formsOverride = null) => {
-    setSavingMetaForms(true)
-    try {
-      const sourceForms = Array.isArray(formsOverride) ? formsOverride : metaForms
-      const activeRepIdSet = new Set(salesReps.map(r => String(r.id || r._id)))
-      const cleanedForms = sourceForms.map(f => {
-        const isPool = Boolean(f.routeToPool)
-        const rawIds = Array.isArray(f.assignedCounselorIds) ? f.assignedCounselorIds.map(String) : []
-        const validIds = Array.from(new Set(rawIds.filter(id => activeRepIdSet.has(id))))
-        return {
-          ...f,
-          routeToPool: isPool,
-          assignedCounselorIds: isPool ? [] : validIds.length >= salesReps.length ? [] : validIds,
-        }
-      })
-      const res = await api.saveSelectedForms(cleanedForms)
-      notify(res.message || 'Active form selection saved!', 'success')
-      setMetaForms(cleanedForms)
-      const confRes = await api.getMetaConfig()
-      if (confRes?.config) {
-        setMetaConfig(confRes.config)
-        if (Array.isArray(confRes.config.selectedForms)) setMetaForms(confRes.config.selectedForms)
-      }
-    } catch (err) {
-      notify(err.message || 'Failed to save forms selection', 'error')
-    } finally {
-      setSavingMetaForms(false)
-    }
   }
 
   const handleToggleAllCounselorsForForm = formId => {
@@ -310,14 +334,47 @@ export default function MetaConfigModal({
     setSyncingMetaLeads(true)
     try {
       const res = await api.syncMetaLeads({ forceFullSync })
-      notify(res.message || `Meta sync completed! +${res.addedCount || 0} leads added.`, 'success')
+      const added = res.addedCount || 0
+      notify(res.message || `Meta sync completed! +${added} leads added.`, 'success')
+      if (added > 0 && metaAlerts.soundAlert) playChime()
+      if (added > 0 && metaAlerts.browserNotifications) {
+        sendDesktopNotification(
+          'Meta Leads Ingested!',
+          `+${added} new candidate leads retrieved from Facebook Lead Ads!`
+        )
+      }
       const confRes = await api.getMetaConfig()
       if (confRes?.config) setMetaConfig(confRes.config)
       onSyncComplete?.()
     } catch (err) {
-      notify(err.message || 'Meta sync failed', 'error')
+      if (err.isTokenExpired || /expired|token/i.test(err.message || '')) {
+        notify('Meta Access Token Expired! Please paste a renewed token in Meta Settings.', 'error')
+      } else {
+        notify(err.message || 'Meta sync failed', 'error')
+      }
     } finally {
       setSyncingMetaLeads(false)
+    }
+  }
+
+  const handleTestChime = () => {
+    playChime()
+    notify('Playing dual-tone lead chime!', 'success')
+  }
+
+  const handleTestBrowserNotification = async () => {
+    const perm = await requestNotificationPermission()
+    setBrowserPermissionState(perm)
+    if (perm === 'granted') {
+      sendDesktopNotification(
+        'Futureace Academy CRM',
+        'Desktop push notifications are enabled! You will be alerted when new leads arrive.'
+      )
+      notify('Notification permission granted! Sent test alert.', 'success')
+    } else if (perm === 'denied') {
+      notify('Notification permission was blocked in browser settings.', 'error')
+    } else {
+      notify('Notification permission not granted.', 'error')
     }
   }
 
@@ -332,7 +389,7 @@ export default function MetaConfigModal({
         botToken: metaAlerts.telegramBotToken,
         chatId: metaAlerts.telegramChatId,
       })
-      notify(res.message || 'Telegram test message sent!', 'success')
+      notify(res.message || 'Telegram test message sent successfully!', 'success')
     } catch (err) {
       notify(err.message || 'Telegram delivery failed', 'error')
     } finally {
@@ -348,7 +405,7 @@ export default function MetaConfigModal({
     setTestingWebhook(true)
     try {
       const res = await api.testWebhookAlert({ webhookUrl: metaAlerts.webhookUrl })
-      notify(res.message || 'Webhook ping sent!', 'success')
+      notify(res.message || 'Webhook ping sent successfully!', 'success')
     } catch (err) {
       notify(err.message || 'Webhook delivery failed', 'error')
     } finally {
@@ -360,7 +417,7 @@ export default function MetaConfigModal({
     setSavingMetaConfig(true)
     try {
       await api.saveMetaConfig({ alerts: metaAlerts })
-      notify('Alert preferences saved!', 'success')
+      notify('Alert preferences saved successfully!', 'success')
       const confRes = await api.getMetaConfig()
       if (confRes?.config) setMetaConfig(confRes.config)
     } catch (err) {
@@ -390,17 +447,16 @@ export default function MetaConfigModal({
             prev.map(f => (f.formId === formId ? { ...f, leadsCount: res.totalFetched } : f))
           )
         }
-        setPreviewSelectedIds(
-          res.leads
-            .filter(l => l.systemState === 'NOT_IN_SYSTEM' || !l.isExistingInDb)
-            .map(l => l.metaLeadId)
-        )
+        const newLeadIds = res.leads
+          .filter(l => l.systemState === 'NOT_IN_SYSTEM' || !l.isExistingInDb)
+          .map(l => l.metaLeadId)
+        setPreviewSelectedIds(newLeadIds)
       }
     } catch (err) {
       const isExpired = err.isTokenExpired || /expired|token|OAuth/i.test(err.message || '')
       setPreviewTokenExpired(Boolean(isExpired))
       setPreviewError(err.message || 'Failed to preview leads for this form')
-      notify(err.message || 'Failed to preview leads', 'error')
+      notify(err.message || 'Failed to preview leads for this form', 'error')
     } finally {
       setPreviewLoading(false)
     }
@@ -415,7 +471,15 @@ export default function MetaConfigModal({
     setImportingPreview(true)
     try {
       const res = await api.importSelectedLeads(selectedLeadObjects)
-      notify(res.message || `Added ${res.addedCount || 0} lead(s) to pool!`, 'success')
+      const added = res.addedCount || 0
+      notify(res.message || `Added ${added} lead(s) to unassigned pool!`, 'success')
+      if (added > 0 && metaAlerts.soundAlert) playChime()
+      if (added > 0 && metaAlerts.browserNotifications) {
+        sendDesktopNotification(
+          'Leads Added to Pool!',
+          `${added} candidate lead(s) added to the unassigned pool!`
+        )
+      }
       setPreviewLeads(prev =>
         prev.map(l =>
           previewSelectedIds.includes(l.metaLeadId)
@@ -432,43 +496,6 @@ export default function MetaConfigModal({
     }
   }
 
-  // Filter & Group forms by Campaign
-  const searchQ = metaFormSearch.trim().toLowerCase()
-  const filteredForms = metaForms.filter(f => {
-    if (!searchQ) return true
-    const hay = `${f.formName || ''} ${f.formId || ''} ${f.campaignName || ''} ${f.formTag || ''}`.toLowerCase()
-    return hay.includes(searchQ)
-  })
-
-  const campaignGroupsMap = new Map()
-  for (const f of filteredForms) {
-    const campName = f.campaignName || 'Unlinked / Organic Instant Forms'
-    if (!campaignGroupsMap.has(campName)) {
-      campaignGroupsMap.set(campName, {
-        key: campName,
-        campaignName: campName,
-        isUnlinked: !f.campaignName,
-        campaignStatus: f.campaignStatus || '',
-        forms: [],
-      })
-    }
-    const g = campaignGroupsMap.get(campName)
-    if (f.campaignStatus === 'ACTIVE') g.campaignStatus = 'ACTIVE'
-    g.forms.push(f)
-  }
-  const allCampaignGroups = Array.from(campaignGroupsMap.values()).sort((a, b) => {
-    if (a.isUnlinked !== b.isUnlinked) return a.isUnlinked ? 1 : -1
-    if ((a.campaignStatus === 'ACTIVE') !== (b.campaignStatus === 'ACTIVE')) {
-      return a.campaignStatus === 'ACTIVE' ? -1 : 1
-    }
-    return a.campaignName.localeCompare(b.campaignName)
-  })
-
-  const activeGroups = allCampaignGroups.filter(g => g.campaignStatus === 'ACTIVE')
-  const otherGroups = allCampaignGroups.filter(g => g.campaignStatus !== 'ACTIVE')
-  const displayedGroups =
-    activeGroups.length > 0 && !showOtherMetaCampaigns ? activeGroups : allCampaignGroups
-
   const filteredPreviewLeads = previewLeads.filter(l => {
     if (previewFilter === 'new') return l.systemState === 'NOT_IN_SYSTEM' || !l.isExistingInDb
     if (previewFilter === 'pool') return l.systemState === 'IN_POOL'
@@ -479,476 +506,952 @@ export default function MetaConfigModal({
   return (
     <>
       {open && (
-        <div className="modal-overlay" style={{ zIndex: 10000 }}>
-          <div className="modal-card" style={{ maxWidth: 920, width: '95%', maxHeight: '90vh', position: 'relative' }}>
-            {(fetchingMetaForms || syncingMetaLeads) && (
+        <div className="modal-overlay">
+          <div className="modal-card meta-modal-card" style={{ position: 'relative' }}>
+            {(fetchingMetaForms || syncingMetaLeads || savingMetaForms || savingMetaConfig) && (
               <div className="modal-loading-overlay">
                 <div className="data-loader-spinner" />
                 <div className="data-loader-text">
-                  {syncingMetaLeads ? 'Syncing Meta Leads to Pool...' : 'Fetching Meta Lead Forms...'}
+                  {fetchingMetaForms
+                    ? 'Connecting to Meta Graph API & Retrieving Forms...'
+                    : syncingMetaLeads
+                      ? 'Synchronizing Meta Leads & Updating CRM Pool...'
+                      : savingMetaForms
+                        ? 'Saving Active Form Selection...'
+                        : 'Saving Configuration...'}
+                </div>
+                <div className="data-loader-sub">
+                  Graph API v21.0 • Incremental Ingestion &amp; Phone Deduplication
                 </div>
               </div>
             )}
 
-            <div className="modal-header" style={{ background: '#0f172a' }}>
+            <div className="modal-header" style={{ background: 'linear-gradient(135deg, #1877f2 0%, #0d5cb6 100%)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Globe size={18} color="#38bdf8" />
+                <Globe size={20} color="#ffffff" />
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 16 }}>Meta Graph API Integration &amp; Lead Sync</h3>
-                  <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                    {metaConfig?.pageId ? `Page ID: ${metaConfig.pageId}` : 'Connect Facebook Page & Instant Forms'}
-                    {metaConfig?.lastSyncAt && ` • Last Sync: ${new Date(metaConfig.lastSyncAt).toLocaleString('en-IN')}`}
+                  <h3 style={{ margin: 0, fontSize: 16, color: '#ffffff' }}>Meta Graph API Lead Sync</h3>
+                  <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.85)' }}>
+                    Direct Facebook Lead Ads Ingestion, Form Filtering &amp; Real-Time Alerts
                   </div>
                 </div>
               </div>
               <button
-                type="button"
                 onClick={onClose}
                 style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}
+                disabled={fetchingMetaForms || syncingMetaLeads}
               >
                 <X size={18} />
               </button>
             </div>
 
-            {/* Modal Tabs */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                padding: '10px 18px',
-                borderBottom: '1px solid #e2e8f0',
-                background: '#f8fafc',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div style={{ display: 'flex', gap: 6 }}>
-                {[
-                  { id: 'forms', label: `Campaigns & Forms (${metaForms.length})` },
-                  { id: 'credentials', label: 'Credentials & Auto-Sync' },
-                  { id: 'alerts', label: 'Alerts & Webhook' },
-                ].map(t => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setMetaTab(t.id)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: 6,
-                      border: 'none',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      background: metaTab === t.id ? '#1b2b6b' : '#e2e8f0',
-                      color: metaTab === t.id ? '#fff' : '#334155',
-                    }}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn-pulse"
-                  disabled={syncingMetaLeads || !metaConfig?.hasToken}
-                  onClick={() => handleTriggerMetaSync(false)}
-                  style={{ fontSize: 12, padding: '6px 12px' }}
-                >
-                  <RefreshCw size={13} /> Sync New Leads
-                </button>
-              </div>
+            {/* Sub-tabs Navigation */}
+            <div className="meta-sub-tabs">
+              <button
+                className={`meta-sub-tab-btn ${metaTab === 'forms' ? 'active' : ''}`}
+                onClick={() => setMetaTab('forms')}
+              >
+                <FileSpreadsheet size={15} />
+                <span>Select &amp; Save Forms</span>
+                {metaForms.filter(f => f.active).length > 0 && (
+                  <span className="meta-badge-count" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
+                    {metaForms.filter(f => f.active).length} Active
+                  </span>
+                )}
+              </button>
+              <button
+                className={`meta-sub-tab-btn ${metaTab === 'credentials' ? 'active' : ''}`}
+                onClick={() => setMetaTab('credentials')}
+              >
+                <Key size={15} />
+                <span>Credentials &amp; Page ID</span>
+                {metaConfig?.hasToken && (
+                  <span className="meta-badge-count" style={{ background: '#dcfce7', color: '#166534' }}>
+                    Connected
+                  </span>
+                )}
+              </button>
+              <button
+                className={`meta-sub-tab-btn ${metaTab === 'alerts' ? 'active' : ''}`}
+                onClick={() => setMetaTab('alerts')}
+              >
+                <Bell size={15} />
+                <span>Real-Time Alerts</span>
+                {metaAlerts.soundAlert && <Volume2 size={13} color="#16a34a" />}
+              </button>
             </div>
 
-            <div className="modal-body" style={{ padding: 18, overflowY: 'auto', maxHeight: '64vh' }}>
-              {/* TAB 1: CREDENTIALS */}
-              {metaTab === 'credentials' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                    <label style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
-                      Facebook Page ID
-                      <input
-                        type="text"
-                        value={metaPageIdInput}
-                        onChange={e => setMetaPageIdInput(e.target.value)}
-                        placeholder="e.g. 104829104918234"
-                        style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-                      />
-                    </label>
-                    <label style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
-                      Ad Account ID (Optional — for Campaign Linking)
-                      <input
-                        type="text"
-                        value={metaAdAccountIdInput}
-                        onChange={e => setMetaAdAccountIdInput(e.target.value)}
-                        placeholder="e.g. act_1234567890"
-                        style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-                      />
-                    </label>
-                  </div>
-
-                  <label style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>
-                    Meta Page / System User Access Token {metaConfig?.hasToken && `(Saved: ${metaConfig.maskedToken})`}
-                    <textarea
-                      rows={3}
-                      value={metaTokenInput}
-                      onChange={e => setMetaTokenInput(e.target.value)}
-                      placeholder={
-                        metaConfig?.hasToken
-                          ? 'Leave blank to keep existing saved token, or paste a renewed token...'
-                          : 'Paste your Meta Access Token...'
-                      }
-                      style={{ width: '100%', padding: '8px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12, fontFamily: 'monospace' }}
-                    />
-                  </label>
-
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: 10,
-                      borderRadius: 8,
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={metaAutoSync}
-                      onChange={e => setMetaAutoSync(e.target.checked)}
-                    />
-                    <span>Enable Background Auto-Sync Poller (every 15 mins) alongside Live Webhook</span>
-                  </label>
-
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn-pulse-secondary"
-                      disabled={savingMetaConfig}
-                      onClick={handleSaveMetaCredentials}
-                    >
-                      <Check size={14} /> {savingMetaConfig ? 'Saving...' : 'Save Credentials'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-pulse"
-                      disabled={fetchingMetaForms}
-                      onClick={handleFetchMetaForms}
-                    >
-                      <RefreshCw size={14} /> {fetchingMetaForms ? 'Fetching Forms...' : 'Connect & Fetch Lead Forms'}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 2: CAMPAIGNS & FORMS */}
+            <div className="modal-body" style={{ maxHeight: '68vh', overflowY: 'auto' }}>
+              {/* TAB 1: SELECT & SAVE FORMS */}
               {metaTab === 'forms' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {metaCampaignNotice && (
-                    <div style={{ padding: '8px 12px', borderRadius: 6, background: '#fffbeb', border: '1px solid #fde68a', fontSize: 12, color: '#92400e' }}>
-                      {metaCampaignNotice}
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>
+                        Tracked Lead Generation Forms
+                      </div>
+                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                        Choose which Facebook Lead Ads forms should automatically populate the unassigned CRM lead pool.
+                      </div>
                     </div>
-                  )}
-
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                    <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
-                      <Search size={14} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                      <input
-                        type="text"
-                        value={metaFormSearch}
-                        onChange={e => setMetaFormSearch(e.target.value)}
-                        placeholder="Search forms, campaigns, tags..."
-                        style={{ width: '100%', padding: '6px 10px 6px 28px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12.5 }}
-                      />
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      {otherGroups.length > 0 && activeGroups.length > 0 && (
-                        <button
-                          type="button"
-                          className="btn-pulse-secondary"
-                          style={{ fontSize: 11.5, padding: '5px 10px' }}
-                          onClick={() => setShowOtherMetaCampaigns(p => !p)}
-                        >
-                          {showOtherMetaCampaigns ? 'Active Campaigns Only' : `Show All (${allCampaignGroups.length})`}
-                        </button>
-                      )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <button
                         type="button"
                         className="btn-pulse-secondary"
-                        style={{ fontSize: 12, padding: '6px 10px' }}
-                        onClick={() => setMetaFormsGroupByCampaign(p => !p)}
+                        onClick={handleFetchMetaForms}
+                        disabled={fetchingMetaForms || syncingMetaLeads}
+                        style={{ fontSize: 12, padding: '6px 12px' }}
                       >
-                        {metaFormsGroupByCampaign ? 'Flat List' : 'Group by Campaign'}
+                        <RefreshCw size={13} className={fetchingMetaForms ? 'spin' : ''} />
+                        <span>{fetchingMetaForms ? 'Fetching Campaigns...' : 'Refresh Forms & Campaigns'}</span>
                       </button>
                       <button
                         type="button"
                         className="btn-pulse-secondary"
-                        style={{ fontSize: 12, padding: '6px 10px' }}
-                        onClick={handleFetchMetaForms}
-                        disabled={fetchingMetaForms}
+                        onClick={() => handleTriggerMetaSync(true)}
+                        disabled={syncingMetaLeads || metaForms.filter(f => f.active).length === 0}
+                        style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                        title="Re-check all historical leads from active forms and import any missing candidates"
                       >
-                        <RefreshCw size={13} /> Refresh Forms
+                        <RotateCcw size={13} />
+                        <span>Full Resync (All)</span>
                       </button>
                       <button
                         type="button"
                         className="btn-pulse"
-                        style={{ fontSize: 12, padding: '6px 12px' }}
-                        onClick={() => handleSaveFormsSelection()}
-                        disabled={savingMetaForms}
+                        onClick={() => handleTriggerMetaSync(false)}
+                        disabled={syncingMetaLeads || metaForms.filter(f => f.active).length === 0}
+                        style={{
+                          background: 'linear-gradient(135deg, #1877f2 0%, #0d5cb6 100%)',
+                          fontSize: 12,
+                          padding: '6px 14px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                        title="Fetch only new leads submitted after the last successful sync"
                       >
-                        <Check size={13} /> {savingMetaForms ? 'Saving...' : 'Save Form Selection'}
+                        <Zap size={14} />
+                        <span>{syncingMetaLeads ? 'Syncing...' : 'Sync Leads Now'}</span>
                       </button>
                     </div>
                   </div>
 
-                  {metaForms.length === 0 ? (
-                    <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: '#64748b' }}>
-                      No forms loaded yet. Go to <strong>Credentials &amp; Auto-Sync</strong> and click <strong>Connect &amp; Fetch Lead Forms</strong>.
+                  {/* Sync status card */}
+                  {metaConfig?.lastSyncAt && (
+                    <div
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 6,
+                        background: metaConfig.lastSyncStatus === 'SUCCESS' ? '#f0fdf4' : '#fef2f2',
+                        border: `1px solid ${metaConfig.lastSyncStatus === 'SUCCESS' ? '#bbf7d0' : '#fecaca'}`,
+                        marginBottom: 14,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: 12,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            background: metaConfig.lastSyncStatus === 'SUCCESS' ? '#22c55e' : '#ef4444',
+                          }}
+                        />
+                        <span style={{ color: '#334155' }}>
+                          Last Synced: <strong>{new Date(metaConfig.lastSyncAt).toLocaleTimeString()}</strong> •{' '}
+                          {metaConfig.lastSyncMessage || 'Sync finished'}
+                        </span>
+                      </div>
+                      <span style={{ color: '#64748b' }}>
+                        Background Cron: {metaConfig.autoSync ? 'Active (Every 15m)' : 'Standby (Webhook Mode)'}
+                      </span>
                     </div>
-                  ) : metaFormsGroupByCampaign ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {displayedGroups.map(group => {
-                        const isExpanded = expandedMetaCampaigns[group.key] !== false
-                        const groupIds = group.forms.map(f => f.formId)
-                        const allOn = group.forms.every(f => f.active)
-                        return (
-                          <div key={group.key} style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
-                            <div
+                  )}
+
+                  {/* Form Search, Grouping & Select Bar */}
+                  {metaForms.length > 0 && (() => {
+                    const q = metaFormSearch.trim().toLowerCase()
+                    const filteredCount = q
+                      ? metaForms.filter(
+                          f =>
+                            String(f.formName || '').toLowerCase().includes(q) ||
+                            String(f.formId || '').toLowerCase().includes(q) ||
+                            String(f.campaignName || '').toLowerCase().includes(q) ||
+                            String(f.adName || '').toLowerCase().includes(q)
+                        ).length
+                      : metaForms.length
+                    const uniqueCampaignsCount = new Set(
+                      metaForms.map(f => (f.campaignName || '').trim()).filter(Boolean)
+                    ).size
+                    const allGroupKeys = Array.from(
+                      new Set(metaForms.map(f => (f.campaignName || '').trim() || '__UNLINKED__'))
+                    )
+                    const anyExpanded = allGroupKeys.some(k => !!expandedMetaCampaigns[k])
+
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 190 }}>
+                            <Search
+                              size={14}
+                              color="#94a3b8"
+                              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+                            />
+                            <input
+                              type="text"
+                              value={metaFormSearch}
+                              onChange={e => setMetaFormSearch(e.target.value)}
+                              placeholder="Search campaign, form name, or ID..."
                               style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                padding: '8px 12px',
-                                background: '#f8fafc',
-                                borderBottom: isExpanded ? '1px solid #e2e8f0' : 'none',
+                                width: '100%',
+                                padding: '7px 28px 7px 30px',
+                                borderRadius: 6,
+                                border: '1px solid #cbd5e1',
+                                fontSize: 12,
+                                outline: 'none',
+                                background: '#ffffff',
+                                color: '#0f172a',
                               }}
-                            >
+                            />
+                            {metaFormSearch && (
                               <button
                                 type="button"
-                                onClick={() => setExpandedMetaCampaigns(p => ({ ...p, [group.key]: !isExpanded }))}
-                                style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 13, color: '#0f172a' }}
+                                onClick={() => setMetaFormSearch('')}
+                                style={{
+                                  position: 'absolute',
+                                  right: 6,
+                                  top: '50%',
+                                  transform: 'translateY(-50%)',
+                                  background: 'none',
+                                  border: 'none',
+                                  color: '#94a3b8',
+                                  cursor: 'pointer',
+                                  padding: 2,
+                                  display: 'inline-flex',
+                                }}
+                                title="Clear search"
                               >
-                                {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                                <span>{group.campaignName}</span>
-                                {group.campaignStatus === 'ACTIVE' && (
-                                  <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 99, background: '#dcfce7', color: '#15803d', fontWeight: 800 }}>
-                                    ACTIVE
-                                  </span>
-                                )}
+                                <X size={13} />
                               </button>
-                              <button
-                                type="button"
-                                className="btn-pulse-secondary"
-                                style={{ fontSize: 11, padding: '3px 8px' }}
-                                onClick={() => handleToggleCampaignForms(groupIds, !allOn)}
-                              >
-                                {allOn ? 'Disable Group' : 'Enable Group'}
-                              </button>
-                            </div>
-                            {isExpanded && (
-                              <div style={{ display: 'flex', flexDirection: 'column', divideY: '1px solid #f1f5f9' }}>
-                                {group.forms.map(form => (
-                                  <div
-                                    key={form.formId}
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'space-between',
-                                      gap: 10,
-                                      padding: '10px 12px',
-                                      borderTop: '1px solid #f1f5f9',
-                                      flexWrap: 'wrap',
-                                    }}
-                                  >
-                                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', flex: 1, minWidth: 220 }}>
-                                      <input
-                                        type="checkbox"
-                                        checked={Boolean(form.active)}
-                                        onChange={() => handleToggleForm(form.formId)}
-                                      />
-                                      <div>
-                                        <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0f172a' }}>{form.formName}</div>
-                                        <div style={{ fontSize: 11, color: '#64748b' }}>
-                                          ID: <code>{form.formId}</code> • Leads: {form.leadsCount || 0} • Routing: <strong>{getAssignedLabel(form)}</strong>
-                                        </div>
-                                      </div>
-                                    </label>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                      <input
-                                        type="text"
-                                        placeholder="Form Tag"
-                                        value={form.formTag || ''}
-                                        onChange={e =>
-                                          setMetaForms(prev =>
-                                            prev.map(f => (f.formId === form.formId ? { ...f, formTag: e.target.value } : f))
-                                          )
-                                        }
-                                        style={{ width: 110, padding: '4px 8px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 11.5 }}
-                                      />
-                                      <button
-                                        type="button"
-                                        className="btn-pulse-secondary"
-                                        style={{ fontSize: 11.5, padding: '4px 8px' }}
-                                        onClick={() => setAssigningForm(form)}
-                                      >
-                                        <Users size={12} /> Route
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="btn-pulse-secondary"
-                                        style={{ fontSize: 11.5, padding: '4px 8px' }}
-                                        onClick={() => handleOpenFormPreview(form.formId, form.formName)}
-                                      >
-                                        <FileSpreadsheet size={12} /> Preview
-                                      </button>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
                             )}
                           </div>
-                        )
-                      })}
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {filteredForms.map(form => (
-                        <div
-                          key={form.formId}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 10,
-                            padding: '10px 12px',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: 8,
-                            flexWrap: 'wrap',
-                          }}
-                        >
-                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', flex: 1, minWidth: 220 }}>
-                            <input type="checkbox" checked={Boolean(form.active)} onChange={() => handleToggleForm(form.formId)} />
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: 12.5, color: '#0f172a' }}>{form.formName}</div>
-                              <div style={{ fontSize: 11, color: '#64748b' }}>
-                                {form.campaignName || 'No Campaign'} • Leads: {form.leadsCount || 0} • {getAssignedLabel(form)}
-                              </div>
-                            </div>
-                          </label>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+
+                          <div style={{ display: 'inline-flex', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 6, padding: 2 }}>
                             <button
                               type="button"
-                              className="btn-pulse-secondary"
-                              style={{ fontSize: 11.5, padding: '4px 8px' }}
-                              onClick={() => setAssigningForm(form)}
+                              onClick={() => setShowOtherMetaCampaigns(false)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '4px 10px',
+                                borderRadius: 5,
+                                border: 'none',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                background: !showOtherMetaCampaigns ? '#dcfce7' : 'transparent',
+                                color: !showOtherMetaCampaigns ? '#166534' : '#64748b',
+                                boxShadow: !showOtherMetaCampaigns ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                              }}
                             >
-                              <Users size={12} /> Route
+                              <span>Active Only</span>
                             </button>
                             <button
                               type="button"
-                              className="btn-pulse-secondary"
-                              style={{ fontSize: 11.5, padding: '4px 8px' }}
-                              onClick={() => handleOpenFormPreview(form.formId, form.formName)}
+                              onClick={() => setShowOtherMetaCampaigns(true)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '4px 10px',
+                                borderRadius: 5,
+                                border: 'none',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                background: showOtherMetaCampaigns ? '#ffffff' : 'transparent',
+                                color: showOtherMetaCampaigns ? '#0f172a' : '#64748b',
+                                boxShadow: showOtherMetaCampaigns ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                              }}
                             >
-                              <FileSpreadsheet size={12} /> Preview
+                              <span>Show Others</span>
+                            </button>
+                          </div>
+
+                          <div style={{ display: 'inline-flex', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 6, padding: 2 }}>
+                            <button
+                              type="button"
+                              onClick={() => setMetaFormsGroupByCampaign(true)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '4px 10px',
+                                borderRadius: 5,
+                                border: 'none',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                background: metaFormsGroupByCampaign ? '#ffffff' : 'transparent',
+                                color: metaFormsGroupByCampaign ? '#1d4ed8' : '#64748b',
+                                boxShadow: metaFormsGroupByCampaign ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                              }}
+                            >
+                              <Layers size={12} />
+                              <span>By Campaign</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMetaFormsGroupByCampaign(false)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                padding: '4px 10px',
+                                borderRadius: 5,
+                                border: 'none',
+                                fontSize: 11,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                background: !metaFormsGroupByCampaign ? '#ffffff' : 'transparent',
+                                color: !metaFormsGroupByCampaign ? '#1d4ed8' : '#64748b',
+                                boxShadow: !metaFormsGroupByCampaign ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                              }}
+                            >
+                              <List size={12} />
+                              <span>All Forms</span>
                             </button>
                           </div>
                         </div>
-                      ))}
+
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            padding: '8px 12px',
+                            background: '#f8fafc',
+                            borderRadius: 6,
+                            fontSize: 12,
+                          }}
+                        >
+                          <span style={{ color: '#475569' }}>
+                            Showing <strong>{filteredCount}</strong>
+                            {q ? ` of ${metaForms.length}` : ''} forms ({metaForms.filter(f => f.active).length} active)
+                            {uniqueCampaignsCount > 0 && (
+                              <span>
+                                {' '}• <strong>{uniqueCampaignsCount}</strong> campaign{uniqueCampaignsCount === 1 ? '' : 's'} linked
+                              </span>
+                            )}
+                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            {metaFormsGroupByCampaign && allGroupKeys.length > 1 && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = {}
+                                    allGroupKeys.forEach(k => {
+                                      next[k] = !anyExpanded
+                                    })
+                                    setExpandedMetaCampaigns(next)
+                                  }}
+                                  style={{ background: 'none', border: 'none', color: '#475569', cursor: 'pointer', fontWeight: 600, fontSize: 12 }}
+                                >
+                                  {anyExpanded ? 'Collapse All' : 'Expand All'}
+                                </button>
+                                <span style={{ color: '#cbd5e1' }}>|</span>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleSelectAllForms(true)}
+                              style={{ background: 'none', border: 'none', color: '#1877f2', cursor: 'pointer', fontWeight: 600, fontSize: 12 }}
+                            >
+                              Select All
+                            </button>
+                            <span style={{ color: '#cbd5e1' }}>|</span>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectAllForms(false)}
+                              style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontWeight: 600, fontSize: 12 }}
+                            >
+                              Deselect All
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })()}
+
+                  {/* Form Checklist */}
+                  {metaForms.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '36px 16px', border: '2px dashed #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
+                      <FileSpreadsheet size={36} color="#94a3b8" style={{ marginBottom: 10 }} />
+                      <div style={{ fontSize: 15, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                        No Meta Lead Forms Loaded Yet
+                      </div>
+                      <div style={{ fontSize: 12, color: '#64748b', maxWidth: 420, margin: '0 auto 16px', lineHeight: 1.5 }}>
+                        Provide your Facebook Page Access Token and Page ID in the Credentials tab, then click below to retrieve your live lead forms.
+                      </div>
+                      <button
+                        className="btn-pulse"
+                        onClick={() => {
+                          if (!metaConfig?.hasToken && !metaTokenInput) setMetaTab('credentials')
+                          else handleFetchMetaForms()
+                        }}
+                        style={{ background: 'linear-gradient(135deg, #1877f2 0%, #0d5cb6 100%)', fontSize: 13, padding: '8px 16px' }}
+                      >
+                        {!metaConfig?.hasToken && !metaTokenInput ? 'Configure Credentials First' : 'Fetch Forms from Meta'}
+                      </button>
+                    </div>
+                  ) : (() => {
+                    const q = metaFormSearch.trim().toLowerCase()
+                    const visibleForms = q
+                      ? metaForms.filter(
+                          f =>
+                            String(f.formName || '').toLowerCase().includes(q) ||
+                            String(f.formId || '').toLowerCase().includes(q) ||
+                            String(f.campaignName || '').toLowerCase().includes(q) ||
+                            (Array.isArray(f.linkedCampaigns) &&
+                              f.linkedCampaigns.some(lc => String(lc.campaignName || '').toLowerCase().includes(q))) ||
+                            String(f.adName || '').toLowerCase().includes(q)
+                        )
+                      : metaForms
+
+                    if (visibleForms.length === 0) {
+                      return (
+                        <div style={{ textAlign: 'center', padding: '28px 16px', border: '1px dashed #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                            No matching campaigns or forms found
+                          </div>
+                          <div style={{ fontSize: 12, color: '#64748b', marginBottom: 10 }}>
+                            Try another keyword or clear your search filter.
+                          </div>
+                          <button type="button" onClick={() => setMetaFormSearch('')} className="btn-pulse-secondary" style={{ fontSize: 12, padding: '5px 12px' }}>
+                            Clear Search
+                          </button>
+                        </div>
+                      )
+                    }
+
+                    const renderMetaFormRow = (form, showCampaignPill = false) => (
+                      <div
+                        key={form.formId}
+                        className={`meta-form-row ${form.active ? 'selected' : ''}`}
+                        onClick={() => handleToggleForm(form.formId)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <div className="meta-form-info">
+                          <div className="meta-form-title">{form.formName}</div>
+                          <div className="meta-form-meta">
+                            <span>ID: <code>{form.formId}</code></span>
+                            <span className={form.status === 'ACTIVE' ? 'meta-badge-active' : 'meta-badge-archived'}>
+                              {form.status || 'ACTIVE'}
+                            </span>
+                            {form.leadsCount !== undefined && (
+                              <span className="meta-badge-count">{form.leadsCount} Meta Submissions</span>
+                            )}
+                            {showCampaignPill && form.campaignName && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', borderRadius: 4, background: '#eef2ff', color: '#4338ca', fontWeight: 600, fontSize: 11 }}>
+                                <Layers size={11} />
+                                <span>{form.campaignName}</span>
+                              </span>
+                            )}
+                            {form.adName && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#64748b', fontSize: 11 }} title={`Ad: ${form.adName}`}>
+                                <Tag size={11} color="#94a3b8" />
+                                <span>{form.adName}</span>
+                              </span>
+                            )}
+                            {form.locale && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                <Globe size={11} color="#64748b" />
+                                <span>{form.locale}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }} onClick={e => e.stopPropagation()}>
+                            <span style={{ fontSize: 11, color: '#475569' }}>
+                              Assigned to:{' '}
+                              <strong style={{ color: form.routeToPool ? '#7c3aed' : '#0369a1' }}>
+                                {getAssignedLabel(form)}
+                              </strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation()
+                                setAssigningForm(form)
+                              }}
+                              style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              Change
+                            </button>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }} onClick={e => e.stopPropagation()}>
+                            <Tag size={12} color="#7c3aed" />
+                            <input
+                              type="text"
+                              value={form.formTag || ''}
+                              onChange={e => {
+                                const val = e.target.value
+                                setMetaForms(prev =>
+                                  prev.map(f => (String(f.formId) === String(form.formId) ? { ...f, formTag: val } : f))
+                                )
+                              }}
+                              placeholder="Add Form Tag (visible to Sales Advisors, e.g. GDA Batch)"
+                              style={{
+                                fontSize: 11,
+                                padding: '3px 8px',
+                                borderRadius: 5,
+                                border: '1px solid #cbd5e1',
+                                background: form.formTag ? '#f5f3ff' : '#fff',
+                                color: '#4c1d95',
+                                fontWeight: form.formTag ? 700 : 400,
+                                width: 280,
+                                maxWidth: '100%',
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 16 }}>
+                          <button
+                            type="button"
+                            className="btn-pulse-secondary"
+                            onClick={e => {
+                              e.stopPropagation()
+                              handleOpenFormPreview(form.formId, form.formName)
+                            }}
+                            style={{ fontSize: 12, padding: '5px 11px', display: 'inline-flex', alignItems: 'center', gap: 5, background: '#eff6ff', borderColor: '#bfdbfe', color: '#1d4ed8', fontWeight: 600 }}
+                          >
+                            <Eye size={13} />
+                            <span>View Leads</span>
+                          </button>
+
+                          <label className="toggle-switch" onClick={e => e.stopPropagation()} title="Toggle active for auto sync">
+                            <input type="checkbox" checked={!!form.active} onChange={() => handleToggleForm(form.formId)} />
+                            <span className="toggle-slider" />
+                          </label>
+                        </div>
+                      </div>
+                    )
+
+                    if (!metaFormsGroupByCampaign) {
+                      return <div style={{ display: 'flex', flexDirection: 'column' }}>{visibleForms.map(form => renderMetaFormRow(form, true))}</div>
+                    }
+
+                    // Group visibleForms by Campaign Name (expanding linkedCampaigns identically to AdminDashboard)
+                    const groupMap = new Map()
+                    visibleForms.forEach(form => {
+                      const linked =
+                        Array.isArray(form.linkedCampaigns) && form.linkedCampaigns.length > 0
+                          ? form.linkedCampaigns.filter(lc => (lc.campaignName || '').trim())
+                          : (form.campaignName || '').trim()
+                            ? [{ campaignName: form.campaignName.trim(), campaignStatus: form.campaignStatus || '' }]
+                            : []
+
+                      if (linked.length === 0) {
+                        const key = '__UNLINKED__'
+                        if (!groupMap.has(key)) {
+                          groupMap.set(key, { key, label: 'Other / No Campaign Linked Yet', isUnlinked: true, campaignStatus: '', forms: [] })
+                        }
+                        groupMap.get(key).forms.push(form)
+                        return
+                      }
+
+                      linked.forEach(lc => {
+                        const rawCampaign = (lc.campaignName || '').trim()
+                        const matchesDirect =
+                          !q ||
+                          rawCampaign.toLowerCase().includes(q) ||
+                          String(form.formName || '').toLowerCase().includes(q) ||
+                          String(form.formId || '').toLowerCase().includes(q) ||
+                          String(form.adName || '').toLowerCase().includes(q)
+                        if (!matchesDirect) return
+
+                        const key = rawCampaign
+                        if (!groupMap.has(key)) {
+                          groupMap.set(key, { key, label: rawCampaign, isUnlinked: false, campaignStatus: lc.campaignStatus || form.campaignStatus || '', forms: [] })
+                        }
+                        const grp = groupMap.get(key)
+                        if (!grp.forms.some(existing => String(existing.formId) === String(form.formId))) {
+                          grp.forms.push(form)
+                        }
+                        if (String(lc.campaignStatus || '').toUpperCase() === 'ACTIVE') {
+                          grp.campaignStatus = 'ACTIVE'
+                        } else if (!grp.campaignStatus && lc.campaignStatus) {
+                          grp.campaignStatus = lc.campaignStatus
+                        }
+                      })
+                    })
+
+                    const allCampaignGroups = Array.from(groupMap.values()).sort((a, b) => {
+                      if (a.isUnlinked !== b.isUnlinked) return a.isUnlinked ? 1 : -1
+                      const aIsActiveCamp = String(a.campaignStatus || '').toUpperCase() === 'ACTIVE'
+                      const bIsActiveCamp = String(b.campaignStatus || '').toUpperCase() === 'ACTIVE'
+                      if (aIsActiveCamp !== bIsActiveCamp) return aIsActiveCamp ? -1 : 1
+                      const aActive = a.forms.filter(f => f.active).length
+                      const bActive = b.forms.filter(f => f.active).length
+                      if (aActive !== bActive) return bActive - aActive
+                      const aLeads = a.forms.reduce((sum, f) => sum + (Number(f.leadsCount) || 0), 0)
+                      const bLeads = b.forms.reduce((sum, f) => sum + (Number(f.leadsCount) || 0), 0)
+                      if (aLeads !== bLeads) return bLeads - aLeads
+                      return a.label.localeCompare(b.label)
+                    })
+
+                    const campaignGroups = showOtherMetaCampaigns
+                      ? allCampaignGroups
+                      : allCampaignGroups.filter(g => !g.isUnlinked && String(g.campaignStatus || '').toUpperCase() === 'ACTIVE')
+
+                    if (campaignGroups.length === 0) {
+                      return (
+                        <div style={{ textAlign: 'center', padding: '28px 16px', border: '1px dashed #cbd5e1', borderRadius: 8, background: '#f8fafc' }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: '#334155', marginBottom: 4 }}>
+                            No ACTIVE campaigns found{q ? ` matching "${metaFormSearch}"` : ''}
+                          </div>
+                          <div style={{ fontSize: 12, color: '#64748b', marginBottom: 12 }}>
+                            Showing Active Campaigns only by default. Click below to view paused or other campaigns, or re-fetch with your Ad Account ID.
+                          </div>
+                          <button type="button" onClick={() => setShowOtherMetaCampaigns(true)} className="btn-pulse-secondary" style={{ fontSize: 12, padding: '6px 14px' }}>
+                            Show Other / Paused Campaigns ({allCampaignGroups.length})
+                          </button>
+                        </div>
+                      )
+                    }
+
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        {campaignGroups.map(group => {
+                          const isCollapsed = !expandedMetaCampaigns[group.key]
+                          const activeInGroup = group.forms.filter(f => f.active).length
+                          const totalLeadsInGroup = group.forms.reduce((sum, f) => sum + (Number(f.leadsCount) || 0), 0)
+                          const allGroupActive = activeInGroup === group.forms.length
+                          const statusUpper = String(group.campaignStatus || '').toUpperCase()
+
+                          return (
+                            <div
+                              key={group.key}
+                              style={{
+                                border: group.isUnlinked ? '1px solid #e2e8f0' : '1px solid #cbd5e1',
+                                borderRadius: 10,
+                                overflow: 'hidden',
+                                background: '#ffffff',
+                              }}
+                            >
+                              <div
+                                onClick={() => toggleMetaCampaignCollapse(group.key)}
+                                style={{
+                                  display: 'flex',
+                                  flexWrap: 'wrap',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: 10,
+                                  padding: '10px 14px',
+                                  background: group.isUnlinked ? '#f8fafc' : activeInGroup > 0 ? '#eff6ff' : '#f8fafc',
+                                  borderBottom: isCollapsed ? 'none' : '1px solid #e2e8f0',
+                                  cursor: 'pointer',
+                                  userSelect: 'none',
+                                }}
+                              >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: '1 1 240px' }}>
+                                  {isCollapsed ? <ChevronRight size={16} color="#475569" style={{ flexShrink: 0 }} /> : <ChevronDown size={16} color="#475569" style={{ flexShrink: 0 }} />}
+                                  <Layers size={15} color={group.isUnlinked ? '#94a3b8' : '#1d4ed8'} style={{ flexShrink: 0 }} />
+                                  <span style={{ fontSize: 13, fontWeight: 800, color: group.isUnlinked ? '#475569' : '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={group.label}>
+                                    {group.label}
+                                  </span>
+                                  {statusUpper && (
+                                    <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 6px', borderRadius: 4, flexShrink: 0, background: statusUpper === 'ACTIVE' ? '#dcfce7' : '#fef3c7', color: statusUpper === 'ACTIVE' ? '#166534' : '#92400e' }}>
+                                      {statusUpper}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
+                                  <span style={{ fontSize: 11, color: '#475569', fontWeight: 600 }}>
+                                    {activeInGroup}/{group.forms.length} active
+                                  </span>
+                                  <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 12, background: '#ffffff', border: '1px solid #e2e8f0', color: '#334155' }}>
+                                    {totalLeadsInGroup} submissions
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleCampaignForms(group.forms.map(f => f.formId), !allGroupActive)}
+                                    style={{
+                                      background: allGroupActive ? '#ffffff' : '#1d4ed8',
+                                      color: allGroupActive ? '#475569' : '#ffffff',
+                                      border: allGroupActive ? '1px solid #cbd5e1' : '1px solid #1d4ed8',
+                                      borderRadius: 5,
+                                      padding: '3px 9px',
+                                      fontSize: 11,
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    {allGroupActive ? 'Disable Group' : 'Enable All'}
+                                  </button>
+                                </div>
+                              </div>
+
+                              {!isCollapsed && (
+                                <div style={{ padding: '10px 10px 2px 10px', display: 'flex', flexDirection: 'column' }}>
+                                  {group.isUnlinked && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11, color: '#64748b', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '7px 10px', marginBottom: 8 }}>
+                                      <span>
+                                        {metaCampaignNotice
+                                          ? `Meta API note: ${metaCampaignNotice}`
+                                          : !metaConfig?.adAccountId
+                                            ? 'Click Refresh to link forms with Meta submissions to their Campaigns. Add your Ad Account ID in Credentials to also map 0-submission forms.'
+                                            : 'Forms here either have 0 submissions or were not returned by active Ads in Meta.'}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={handleFetchMetaForms}
+                                        disabled={fetchingMetaForms}
+                                        style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: 5, padding: '3px 9px', fontSize: 11, fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}
+                                      >
+                                        {fetchingMetaForms ? 'Fetching...' : 'Fetch Campaigns Now'}
+                                      </button>
+                                    </div>
+                                  )}
+                                  {group.forms.map(form => renderMetaFormRow(form, false))}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )
+                  })()}
+
+                  {metaForms.length > 0 && (
+                    <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                      <button
+                        className="btn-pulse"
+                        onClick={handleSaveFormsSelection}
+                        disabled={savingMetaForms}
+                        style={{ background: '#0f172a', padding: '9px 18px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                      >
+                        <Check size={15} />
+                        <span>{savingMetaForms ? 'Saving...' : 'Save Form Selection'}</span>
+                      </button>
                     </div>
                   )}
                 </div>
               )}
 
-              {/* TAB 3: ALERTS & WEBHOOK */}
+              {/* TAB 2: CREDENTIALS & PAGE ID */}
+              {metaTab === 'credentials' && (
+                <div>
+                  <div style={{ marginBottom: 16 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                      Facebook Page &amp; Graph API Access Token
+                    </div>
+                    <div style={{ fontSize: 12, color: '#64748b', lineHeight: 1.5 }}>
+                      Enter your Meta Page ID and Page Access Token. Tokens are securely encrypted and stored in Database Atlas and never exposed in client payloads.
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                        FACEBOOK PAGE ID
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 535206066342370"
+                        value={metaPageIdInput}
+                        onChange={e => setMetaPageIdInput(e.target.value)}
+                        style={{ width: '100%', padding: '10px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, outline: 'none' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                        META AD ACCOUNT ID (OPTIONAL — FOR 0-LEAD CAMPAIGN GROUPING)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 10183628... (from Ads Manager top dropdown)"
+                        value={metaAdAccountIdInput}
+                        onChange={e => setMetaAdAccountIdInput(e.target.value)}
+                        style={{ width: '100%', padding: '10px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, outline: 'none' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#334155', marginBottom: 6 }}>
+                        META PAGE ACCESS TOKEN (Never-Expiring System or Page Token)
+                      </label>
+                      {metaConfig?.hasToken && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 6, marginBottom: 8, fontSize: 12 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#166534' }}>
+                            <ShieldCheck size={15} />
+                            <span>Active Token Saved: <code>{metaConfig.maskedToken}</code></span>
+                          </div>
+                          <span style={{ fontSize: 11, color: '#15803d', fontWeight: 600 }}>Secured in DB</span>
+                        </div>
+                      )}
+                      <input
+                        type="password"
+                        placeholder={metaConfig?.hasToken ? 'Paste new token to replace existing token...' : 'EAAG...'}
+                        value={metaTokenInput}
+                        onChange={e => setMetaTokenInput(e.target.value)}
+                        style={{ width: '100%', padding: '10px 12px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13, outline: 'none', fontFamily: 'monospace' }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>
+                          Background Cron Poller (Standby)
+                        </div>
+                        <div style={{ fontSize: 11, color: '#64748b' }}>
+                          Standby by default: Meta Webhook provides immediate real-time auto round-robin allocation
+                        </div>
+                      </div>
+                      <label className="toggle-switch">
+                        <input type="checkbox" checked={metaAutoSync} onChange={e => setMetaAutoSync(e.target.checked)} />
+                        <span className="toggle-slider" />
+                      </label>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
+                      <button
+                        className="btn-pulse-secondary"
+                        onClick={handleFetchMetaForms}
+                        disabled={savingMetaConfig || fetchingMetaForms || (!metaConfig?.hasToken && !metaTokenInput)}
+                      >
+                        <RefreshCw size={14} className={fetchingMetaForms ? 'spin' : ''} />
+                        <span>Test &amp; Fetch Forms</span>
+                      </button>
+                      <button
+                        className="btn-pulse"
+                        onClick={handleSaveMetaCredentials}
+                        disabled={savingMetaConfig}
+                        style={{ background: 'linear-gradient(135deg, #1877f2 0%, #0d5cb6 100%)', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                      >
+                        <Check size={15} />
+                        <span>{savingMetaConfig ? 'Saving...' : 'Save Credentials'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: REAL-TIME ALERTS SETUP */}
               {metaTab === 'alerts' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 14 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13, marginBottom: 10 }}>
-                      <Send size={15} color="#0284c7" />
-                      <span>Telegram Bot Alerts</span>
+                <div>
+                  <div style={{ marginBottom: 16 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                      Real-Time Lead Pool Arrival Alerts
                     </div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 10 }}>
-                      <input
-                        type="checkbox"
-                        checked={metaAlerts.telegramEnabled}
-                        onChange={e => setMetaAlerts(p => ({ ...p, telegramEnabled: e.target.checked }))}
-                      />
-                      <span>Enable Telegram Lead Alerts</span>
-                    </label>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      <input
-                        type="text"
-                        placeholder="Telegram Bot Token"
-                        value={metaAlerts.telegramBotToken}
-                        onChange={e => setMetaAlerts(p => ({ ...p, telegramBotToken: e.target.value }))}
-                        style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Telegram Chat ID"
-                        value={metaAlerts.telegramChatId}
-                        onChange={e => setMetaAlerts(p => ({ ...p, telegramChatId: e.target.value }))}
-                        style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
-                      />
+                    <div style={{ fontSize: 12, color: '#64748b' }}>
+                      Get notified the moment a candidate fills out a Facebook lead ad so your admissions counselors can call immediately.
                     </div>
-                    <button
-                      type="button"
-                      className="btn-pulse-secondary"
-                      style={{ marginTop: 10, fontSize: 12 }}
-                      onClick={handleTestTelegram}
-                      disabled={testingTelegram}
-                    >
-                      {testingTelegram ? 'Sending...' : 'Send Test Telegram'}
+                  </div>
+
+                  <div className="alert-channel-card">
+                    <div className="alert-channel-header">
+                      <div className="alert-channel-title">
+                        <Volume2 size={18} color="#0284c7" />
+                        <span>In-App Audio Chime (Dual-Tone Web Audio)</span>
+                      </div>
+                      <label className="toggle-switch">
+                        <input type="checkbox" checked={metaAlerts.soundAlert} onChange={e => setMetaAlerts(prev => ({ ...prev, soundAlert: e.target.checked }))} />
+                        <span className="toggle-slider" />
+                      </label>
+                    </div>
+                    <button className="btn-pulse-secondary" onClick={handleTestChime} style={{ fontSize: 12, padding: '5px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <Volume2 size={13} />
+                      <span>Test Chime Sound</span>
                     </button>
                   </div>
 
-                  <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 14 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13, marginBottom: 10 }}>
-                      <Webhook size={15} color="#4f46e5" />
-                      <span>Outbound Webhook</span>
+                  <div className="alert-channel-card">
+                    <div className="alert-channel-header">
+                      <div className="alert-channel-title">
+                        <Bell size={18} color="#f59e0b" />
+                        <span>Desktop Browser Push Notifications</span>
+                      </div>
+                      <label className="toggle-switch">
+                        <input type="checkbox" checked={metaAlerts.browserNotifications} onChange={e => setMetaAlerts(prev => ({ ...prev, browserNotifications: e.target.checked }))} />
+                        <span className="toggle-slider" />
+                      </label>
                     </div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 10 }}>
-                      <input
-                        type="checkbox"
-                        checked={metaAlerts.webhookEnabled}
-                        onChange={e => setMetaAlerts(p => ({ ...p, webhookEnabled: e.target.checked }))}
-                      />
-                      <span>Enable Outbound Webhook on Meta Lead</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="https://your-webhook-url"
-                      value={metaAlerts.webhookUrl}
-                      onChange={e => setMetaAlerts(p => ({ ...p, webhookUrl: e.target.value }))}
-                      style={{ width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12 }}
-                    />
-                    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                      <button
-                        type="button"
-                        className="btn-pulse-secondary"
-                        style={{ fontSize: 12 }}
-                        onClick={handleTestWebhook}
-                        disabled={testingWebhook}
-                      >
-                        {testingWebhook ? 'Testing...' : 'Test Webhook'}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <button className="btn-pulse-secondary" onClick={handleTestBrowserNotification} style={{ fontSize: 12, padding: '5px 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <Bell size={13} />
+                        <span>Enable &amp; Test Push Notification</span>
                       </button>
-                      <button
-                        type="button"
-                        className="btn-pulse"
-                        style={{ fontSize: 12 }}
-                        onClick={handleSaveAlerts}
-                        disabled={savingMetaConfig}
-                      >
-                        <Check size={14} /> {savingMetaConfig ? 'Saving...' : 'Save Alert Preferences'}
-                      </button>
+                      <span style={{ fontSize: 11, color: browserPermissionState === 'granted' ? '#16a34a' : '#94a3b8' }}>
+                        Permission: <strong>{browserPermissionState}</strong>
+                      </span>
                     </div>
+                  </div>
+
+                  <div className="alert-channel-card">
+                    <div className="alert-channel-header">
+                      <div className="alert-channel-title">
+                        <Send size={18} color="#0088cc" />
+                        <span>Telegram Channel / Group Alert Bot</span>
+                      </div>
+                      <label className="toggle-switch">
+                        <input type="checkbox" checked={metaAlerts.telegramEnabled} onChange={e => setMetaAlerts(prev => ({ ...prev, telegramEnabled: e.target.checked }))} />
+                        <span className="toggle-slider" />
+                      </label>
+                    </div>
+                    {metaAlerts.telegramEnabled && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+                        <input type="text" placeholder="Telegram Bot Token" value={metaAlerts.telegramBotToken} onChange={e => setMetaAlerts(prev => ({ ...prev, telegramBotToken: e.target.value }))} style={{ width: '100%', padding: '8px 10px', fontSize: 12, borderRadius: 5, border: '1px solid #cbd5e1' }} />
+                        <input type="text" placeholder="Telegram Chat ID" value={metaAlerts.telegramChatId} onChange={e => setMetaAlerts(prev => ({ ...prev, telegramChatId: e.target.value }))} style={{ width: '100%', padding: '8px 10px', fontSize: 12, borderRadius: 5, border: '1px solid #cbd5e1' }} />
+                        <button className="btn-pulse-secondary" onClick={handleTestTelegram} disabled={testingTelegram} style={{ fontSize: 12, padding: '5px 12px', alignSelf: 'flex-start' }}>
+                          {testingTelegram ? 'Sending Test...' : 'Send Test Telegram Alert'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="alert-channel-card">
+                    <div className="alert-channel-header">
+                      <div className="alert-channel-title">
+                        <Radio size={18} color="#8b5cf6" />
+                        <span>Custom Webhook / Zapier / Make Integration</span>
+                      </div>
+                      <label className="toggle-switch">
+                        <input type="checkbox" checked={metaAlerts.webhookEnabled} onChange={e => setMetaAlerts(prev => ({ ...prev, webhookEnabled: e.target.checked }))} />
+                        <span className="toggle-slider" />
+                      </label>
+                    </div>
+                    {metaAlerts.webhookEnabled && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+                        <input type="url" placeholder="https://hooks.zapier.com/hooks/catch/..." value={metaAlerts.webhookUrl} onChange={e => setMetaAlerts(prev => ({ ...prev, webhookUrl: e.target.value }))} style={{ width: '100%', padding: '8px 10px', fontSize: 12, borderRadius: 5, border: '1px solid #cbd5e1' }} />
+                        <button className="btn-pulse-secondary" onClick={handleTestWebhook} disabled={testingWebhook} style={{ fontSize: 12, padding: '5px 12px', alignSelf: 'flex-start' }}>
+                          {testingWebhook ? 'Sending...' : 'Test Webhook Ping'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+                    <button
+                      className="btn-pulse"
+                      onClick={handleSaveAlerts}
+                      disabled={savingMetaConfig}
+                      style={{ background: 'linear-gradient(135deg, #1877f2 0%, #0d5cb6 100%)', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 18px' }}
+                    >
+                      <Check size={15} />
+                      <span>{savingMetaConfig ? 'Saving...' : 'Save Alert Preferences'}</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -958,7 +1461,11 @@ export default function MetaConfigModal({
               <div style={{ fontSize: 11, color: '#94a3b8' }}>
                 Meta Graph API v21.0 • Connected to Database Lead Pool
               </div>
-              <button type="button" className="btn-pulse-secondary" onClick={onClose}>
+              <button
+                className="btn-pulse-secondary"
+                onClick={onClose}
+                disabled={fetchingMetaForms || syncingMetaLeads}
+              >
                 Close
               </button>
             </div>
@@ -1017,11 +1524,7 @@ export default function MetaConfigModal({
                         cursor: 'pointer',
                       }}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => handleToggleCounselorForForm(assigningForm.formId, repId)}
-                      />
+                      <input type="checkbox" checked={checked} onChange={() => handleToggleCounselorForForm(assigningForm.formId, repId)} />
                       <span style={{ fontWeight: 600 }}>{rep.name}</span>
                     </label>
                   )
@@ -1040,21 +1543,26 @@ export default function MetaConfigModal({
       {/* FORM LEADS PREVIEW & SELECTIVE IMPORT MODAL */}
       {showFormPreviewModal && (
         <div className="modal-overlay" style={{ zIndex: 10001 }}>
-          <div className="modal-card" style={{ maxWidth: 940, width: '95%', maxHeight: '90vh', position: 'relative' }}>
+          <div className="modal-card" style={{ maxWidth: 960, width: '95%', maxHeight: '92vh', position: 'relative' }}>
             {(previewLoading || importingPreview) && (
               <div className="modal-loading-overlay">
                 <div className="data-loader-spinner" />
                 <div className="data-loader-text">
-                  {importingPreview ? 'Importing Selected Leads...' : 'Fetching Live Form Leads...'}
+                  {importingPreview ? 'Adding Selected Leads to Pool...' : 'Fetching Live Form Leads from Meta Graph API...'}
                 </div>
               </div>
             )}
             <div className="modal-header" style={{ background: '#0f172a' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: 15 }}>Form Lead Data Preview: {previewFormName}</h3>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>Form ID: {previewFormId}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <FileSpreadsheet size={18} color="#38bdf8" />
+                  <h3 style={{ margin: 0, fontSize: 16 }}>Form Lead Data Preview: {previewFormName}</h3>
+                </div>
+                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
+                  Form ID: <code>{previewFormId}</code> • Inspect candidate submissions before adding to pool
+                </div>
               </div>
-              <button type="button" onClick={() => setShowFormPreviewModal(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}>
+              <button onClick={() => setShowFormPreviewModal(false)} disabled={importingPreview} style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer' }}>
                 <X size={18} />
               </button>
             </div>
@@ -1062,7 +1570,7 @@ export default function MetaConfigModal({
             {previewTokenExpired && (
               <div style={{ padding: '10px 16px', background: '#fffbeb', color: '#92400e', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <AlertCircle size={16} />
-                <span>Meta Access Token Expired. Please update your token in Credentials.</span>
+                <span>Meta Access Token Expired. Please update your token in Credentials &amp; Page ID.</span>
               </div>
             )}
             {previewError && !previewTokenExpired && (
@@ -1103,20 +1611,13 @@ export default function MetaConfigModal({
                   style={{ fontSize: 11.5, padding: '4px 8px' }}
                   onClick={() =>
                     setPreviewSelectedIds(
-                      previewLeads
-                        .filter(l => l.systemState === 'NOT_IN_SYSTEM' || !l.isExistingInDb)
-                        .map(l => l.metaLeadId)
+                      previewLeads.filter(l => l.systemState === 'NOT_IN_SYSTEM' || !l.isExistingInDb).map(l => l.metaLeadId)
                     )
                   }
                 >
                   Select All New
                 </button>
-                <button
-                  type="button"
-                  className="btn-pulse-secondary"
-                  style={{ fontSize: 11.5, padding: '4px 8px' }}
-                  onClick={() => setPreviewSelectedIds([])}
-                >
+                <button type="button" className="btn-pulse-secondary" style={{ fontSize: 11.5, padding: '4px 8px' }} onClick={() => setPreviewSelectedIds([])}>
                   Clear
                 </button>
               </div>
@@ -1145,9 +1646,7 @@ export default function MetaConfigModal({
                             checked={checked}
                             onChange={() =>
                               setPreviewSelectedIds(prev =>
-                                prev.includes(l.metaLeadId)
-                                  ? prev.filter(id => id !== l.metaLeadId)
-                                  : [...prev, l.metaLeadId]
+                                prev.includes(l.metaLeadId) ? prev.filter(id => id !== l.metaLeadId) : [...prev, l.metaLeadId]
                               )
                             }
                           />
@@ -1162,21 +1661,8 @@ export default function MetaConfigModal({
                           <div style={{ fontSize: 11, color: '#64748b' }}>{l.qualification || '—'}</div>
                         </td>
                         <td>
-                          <span
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: 99,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              background: l.isExistingInDb ? '#fef3c7' : '#dcfce7',
-                              color: l.isExistingInDb ? '#b45309' : '#15803d',
-                            }}
-                          >
-                            {l.systemState === 'ASSIGNED'
-                              ? `Assigned (${l.assignedAdvisor || 'Rep'})`
-                              : l.systemState === 'IN_POOL'
-                                ? 'In Pool'
-                                : 'New'}
+                          <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: l.isExistingInDb ? '#fef3c7' : '#dcfce7', color: l.isExistingInDb ? '#b45309' : '#15803d' }}>
+                            {l.systemState === 'ASSIGNED' ? `Assigned (${l.assignedAdvisor || 'Rep'})` : l.systemState === 'IN_POOL' ? 'In Pool' : 'New'}
                           </span>
                         </td>
                       </tr>
@@ -1190,12 +1676,7 @@ export default function MetaConfigModal({
               <button type="button" className="btn-pulse-secondary" onClick={() => setShowFormPreviewModal(false)}>
                 Close
               </button>
-              <button
-                type="button"
-                className="btn-pulse"
-                disabled={importingPreview || previewSelectedIds.length === 0}
-                onClick={handleImportSelectedLeads}
-              >
+              <button type="button" className="btn-pulse" disabled={importingPreview || previewSelectedIds.length === 0} onClick={handleImportSelectedLeads}>
                 Import Selected ({previewSelectedIds.length})
               </button>
             </div>
