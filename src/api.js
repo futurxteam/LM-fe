@@ -91,6 +91,7 @@ export const api = {
     if (params.repId) query.append('repId', params.repId)
     if (params.poolOnly) query.append('poolOnly', 'true')
     if (params.status && params.status !== 'All') query.append('status', params.status)
+    if (params.leadStatus && params.leadStatus !== 'All') query.append('leadStatus', params.leadStatus)
     if (params.qualification && params.qualification !== 'All') query.append('qualification', params.qualification)
     if (params.search) query.append('search', params.search)
     if (params.period) query.append('period', params.period)

@@ -56,7 +56,7 @@ export default function MarketingDashboard({ user, onLogout }) {
   const [toast, setToast] = useState(null)
 
   // Period filter for Overview & All Leads
-  const [period, setPeriod] = useState('this_month') // 'today' | 'this_month' | 'all' | 'custom'
+  const [period, setPeriod] = useState('current_month') // 'today' | 'current_month' | 'till_date' | 'custom'
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
 
@@ -132,22 +132,16 @@ export default function MarketingDashboard({ user, onLogout }) {
         period,
         ...(period === 'custom' && customFrom ? { fromDate: customFrom } : {}),
         ...(period === 'custom' && customTo ? { toDate: customTo } : {}),
+        ...(statusFilter !== 'All' ? { status: statusFilter } : {}),
         ...(qualFilter !== 'All' ? { qualification: qualFilter } : {}),
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
       }
 
-      if (statusFilter === 'Contacted') {
-        queryParams.status = 'Contacted'
-      } else if (statusFilter !== 'All') {
-        queryParams.leadStatus = statusFilter
-      }
-
       const res = await api.getLeads(queryParams)
       const list = Array.isArray(res) ? res : res?.leads || []
-      const pg = res?.pagination || {}
       setLeads(list)
-      setTotalLeadsCount(pg.total ?? list.length)
-      setTotalPages(pg.totalPages ?? 1)
+      setTotalLeadsCount(res?.total ?? res?.pagination?.total ?? list.length)
+      setTotalPages(res?.totalPages ?? res?.pagination?.totalPages ?? 1)
     } catch (err) {
       showNotify(err.message || 'Failed to fetch leads', 'error')
     } finally {
@@ -210,7 +204,7 @@ export default function MarketingDashboard({ user, onLogout }) {
   const periodLabel =
     period === 'today'
       ? 'Today'
-      : period === 'this_month'
+      : period === 'current_month'
         ? new Date().toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
         : period === 'custom' && customFrom && customTo
           ? `${customFrom} to ${customTo}`
@@ -439,8 +433,8 @@ export default function MarketingDashboard({ user, onLogout }) {
                 </span>
                 {[
                   { id: 'today', label: 'Today' },
-                  { id: 'this_month', label: 'Current Month' },
-                  { id: 'all', label: 'Till Now' },
+                  { id: 'current_month', label: 'Current Month' },
+                  { id: 'till_date', label: 'Till Now' },
                   { id: 'custom', label: 'Custom Range' },
                 ].map(p => (
                   <button
