@@ -252,6 +252,7 @@ export default function LeadManagementView({
         const ids = Array.isArray(cfg.advisorIds) ? cfg.advisorIds : []
         setNcConfigModal({
           enabled: Boolean(cfg.enabled),
+          cronTimeIst: cfg.cronTimeIst || '09:00',
           staleDays: Number(cfg.staleDays) || 7,
           maxCycles: cfg.maxCycles !== undefined ? Number(cfg.maxCycles) : 3,
           afterLimitAction: cfg.afterLimitAction || 'stay_non_connect',
@@ -281,6 +282,7 @@ export default function LeadManagementView({
     try {
       const res = await api.saveNonConnectRecycleConfig({
         enabled: ncConfigModal.enabled,
+        cronTimeIst: ncConfigModal.cronTimeIst || '09:00',
         staleDays: Number(ncConfigModal.staleDays) || 7,
         maxCycles: ncConfigModal.maxCycles === '' ? 0 : Number(ncConfigModal.maxCycles),
         afterLimitAction: ncConfigModal.afterLimitAction || 'stay_non_connect',
@@ -678,7 +680,7 @@ export default function LeadManagementView({
                   )}
                 </div>
                 <p style={{ margin: 0, fontSize: 12.5, color: '#475569', lineHeight: 1.55 }}>
-                  Auto-reallocate stale Non-Connect leads at 2:00 AM IST or manually recycle them to different active sales advisors as fresh New Leads.
+                  Auto-reallocate stale Non-Connect leads on your daily IST schedule (default 9:00 AM IST) or manually recycle them to different active sales advisors as fresh New Leads.
                 </p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
@@ -1598,7 +1600,7 @@ export default function LeadManagementView({
                 onClick={openRecycleConfigModal}
                 style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
               >
-                <Settings size={14} /> Config (2:00 AM IST Cron)
+                <Settings size={14} /> Recycle Config
               </button>
 
               {ncView === 'pool' && (
@@ -2046,12 +2048,23 @@ export default function LeadManagementView({
                   />
                   <div>
                     <div style={{ fontWeight: 700, fontSize: 13, color: '#0f172a' }}>
-                      Enable Daily Auto-Recycle Cron (2:00 AM IST)
+                      Enable Daily Auto-Recycle Cron (IST)
                     </div>
                     <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                      Automatically runs every day at 2:00 AM IST (Asia/Kolkata) to re-allocate stale NON-CONNECT leads to different active advisors as fresh NEW LEADs.
+                      Automatically runs every day at the configured IST time (default 9:00 AM IST) to re-allocate stale NON-CONNECT leads to different active advisors as fresh NEW LEADs.
                     </div>
                   </div>
+                </label>
+
+                <label style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                  Daily Cron Run Time (IST — Default 09:00 AM)
+                  <input
+                    type="time"
+                    required
+                    value={ncConfigModal.cronTimeIst || '09:00'}
+                    onChange={e => setNcConfigModal(prev => ({ ...prev, cronTimeIst: e.target.value }))}
+                    style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                  />
                 </label>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
