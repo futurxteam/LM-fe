@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Tag,
 } from 'lucide-react'
 import { api } from '../api'
 import DemographicsReportView from '../components/DemographicsReportView'
@@ -741,7 +742,27 @@ export default function MarketingDashboard({ user, onLogout }) {
                           return (
                             <tr key={lead.id || lead._id}>
                               <td>
-                                <div style={{ fontWeight: 700, color: '#0f172a' }}>{lead.fullName}</div>
+                                <div style={{ fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  <span>{lead.fullName}</span>
+                                  {lead.formTag && (
+                                    <span
+                                      style={{
+                                        fontSize: 10,
+                                        fontWeight: 700,
+                                        padding: '2px 7px',
+                                        borderRadius: 99,
+                                        background: '#f3e8ff',
+                                        color: '#6b21a8',
+                                        border: '1px solid #d8b4fe',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 3,
+                                      }}
+                                    >
+                                      <Tag size={10} /> {lead.formTag}
+                                    </span>
+                                  )}
+                                </div>
                                 <div style={{ fontSize: 11, color: '#64748b', fontFamily: 'monospace' }}>
                                   #{(lead.id || lead._id || '').slice(-6).toUpperCase()}
                                 </div>
@@ -916,6 +937,24 @@ export default function MarketingDashboard({ user, onLogout }) {
                   <span style={{ color: '#64748b' }}>Campaign:</span>{' '}
                   <strong>{selectedLead.campaignName || '—'}</strong>
                 </div>
+                {selectedLead.formTag && (
+                  <div>
+                    <span style={{ color: '#64748b' }}>Form Tag:</span>{' '}
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: 99,
+                        background: '#f3e8ff',
+                        color: '#6b21a8',
+                        border: '1px solid #d8b4fe',
+                      }}
+                    >
+                      {selectedLead.formTag}
+                    </span>
+                  </div>
+                )}
                 <div>
                   <span style={{ color: '#64748b' }}>Arrived:</span>{' '}
                   <strong>

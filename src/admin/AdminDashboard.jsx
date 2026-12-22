@@ -3867,10 +3867,28 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                                 </td>
                                 <td>
                                   <div
-                                    style={{ fontWeight: 600, color: '#1e293b', cursor: 'pointer' }}
+                                    style={{ fontWeight: 600, color: '#1e293b', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}
                                     onClick={() => setActiveLeadModal(lead)}
                                   >
-                                    {lead.fullName}
+                                    <span>{lead.fullName}</span>
+                                    {lead.formTag && (
+                                      <span
+                                        style={{
+                                          fontSize: 10,
+                                          fontWeight: 700,
+                                          padding: '2px 7px',
+                                          borderRadius: 99,
+                                          background: '#f3e8ff',
+                                          color: '#6b21a8',
+                                          border: '1px solid #d8b4fe',
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: 3,
+                                        }}
+                                      >
+                                        <Tag size={10} /> {lead.formTag}
+                                      </span>
+                                    )}
                                   </div>
                                   <div style={{ fontSize: 12, color: '#475569' }}>{lead.phone}</div>
                                   <div style={{ fontSize: 11, color: '#94a3b8' }}>{lead.email}</div>
