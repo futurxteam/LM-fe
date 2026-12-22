@@ -868,6 +868,34 @@ export const api = {
       body: JSON.stringify(payload),
     })
   },
+
+  // Non-Connect Lead Recycle (Admin)
+  getNonConnectLeads: async (params = {}) => {
+    const query = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== '' && v != null) query.append(k, String(v))
+    })
+    const qs = query.toString()
+    return await request(`/lead-management/non-connect/leads${qs ? `?${qs}` : ''}`, { method: 'GET' })
+  },
+
+  getNonConnectRecycleConfig: async () => {
+    return await request('/lead-management/non-connect/config', { method: 'GET' })
+  },
+
+  saveNonConnectRecycleConfig: async payload => {
+    return await request('/lead-management/non-connect/config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  triggerNonConnectRecycle: async payload => {
+    return await request('/lead-management/non-connect/recycle', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
 }
 
 export default api

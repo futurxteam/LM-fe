@@ -14,6 +14,10 @@ import {
   X,
   AlertTriangle,
   ShieldCheck,
+  RotateCcw,
+  Settings,
+  Users,
+  Calendar,
 } from 'lucide-react'
 import { api } from '../api'
 import { formatINR } from '../constants/leadLifecycle'
@@ -72,6 +76,30 @@ export default function LeadManagementView({
   const [reqLoading, setReqLoading] = useState(false)
   const [requests, setRequests] = useState([])
   const [reviewingId, setReviewingId] = useState(null)
+
+  // Non-Connect Lead Recycle state (Admin)
+  const [ncView, setNcView] = useState('pool') // 'pool' | 'recycled'
+  const [ncDatePreset, setNcDatePreset] = useState('this_month')
+  const [ncFrom, setNcFrom] = useState('')
+  const [ncTo, setNcTo] = useState('')
+  const [ncSearch, setNcSearch] = useState('')
+  const [ncRepId, setNcRepId] = useState('All')
+  const [ncQualification, setNcQualification] = useState('All')
+  const [ncSource, setNcSource] = useState('All')
+  const [ncCampaign, setNcCampaign] = useState('All')
+  const [ncPage, setNcPage] = useState(1)
+  const [ncLimit, setNcLimit] = useState(20)
+  const [ncLoading, setNcLoading] = useState(false)
+  const [ncData, setNcData] = useState({
+    leads: [],
+    pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+    summary: { totalNonConnectAll: 0, eligibleAutoCount: 0, totalRecycledAll: 0, staleDays: 7 },
+    filterOptions: { qualifications: [], sources: [], campaigns: [] },
+  })
+  const [ncSelectedIds, setNcSelectedIds] = useState([])
+  const [ncRecycling, setNcRecycling] = useState(false)
+  const [ncConfigModal, setNcConfigModal] = useState(null) // { enabled, staleDays, useAllAdvisors, advisorIds, excludePreviousAdvisor, activeAdvisors, lastRunAt, lastRunMessage }
+  const [savingNcConfig, setSavingNcConfig] = useState(false)
 
   const showNotifyRef = useRef(showNotify)
   const onPendingCountChangeRef = useRef(onPendingCountChange)
@@ -163,6 +191,126 @@ export default function LeadManagementView({
   useEffect(() => {
     if (activeSection === 'requests') loadRequests()
   }, [activeSection, loadRequests])
+
+  const loadNonConnectLeads = useCallback(async () => {
+    if (!isAdmin) return
+    setNcLoading(true)
+    try {
+      const res = await api.getNonConnectLeads({
+        view: ncView,
+        datePreset: ncDatePreset,
+        from: ncDatePreset === 'custom' ? ncFrom : '',
+        to: ncDatePreset === 'custom' ? ncTo : '',
+        search: ncSearch,
+        repId: ncRepId,
+        qualification: ncQualification,
+        source: ncSource,
+        campaignName: ncCampaign,
+        page: ncPage,
+        limit: ncLimit,
+      })
+      if (res?.success) {
+        setNcData({
+          leads: res.leads || [],
+          pagination: res.pagination || { page: 1, limit: ncLimit, total: 0, totalPages: 1 },
+          summary: res.summary || { totalNonConnectAll: 0, eligibleAutoCount: 0, totalRecycledAll: 0, staleDays: 7 },
+          filterOptions: res.filterOptions || { qualifications: [], sources: [], campaigns: [] },
+        })
+        setNcSelectedIds([])
+      }
+    } catch (err) {
+      showNotifyRef.current?.('error', err.message || 'Failed to load Non-Connect leads')
+    } finally {
+      setNcLoading(false)
+    }
+  }, [isAdmin, ncView, ncDatePreset, ncFrom, ncTo, ncSearch, ncRepId, ncQualification, ncSource, ncCampaign, ncPage, ncLimit])
+
+  useEffect(() => {
+    if (activeSection === 'recycle' && isAdmin) {
+      loadNonConnectLeads()
+    }
+  }, [activeSection, isAdmin, loadNonConnectLeads])
+
+  // Fetch initial Non-Connect summary badge for Admin hub card
+  useEffect(() => {
+    if (!isAdmin) return
+    api
+      .getNonConnectLeads({ view: 'pool', datePreset: 'this_month', page: 1, limit: 1 })
+      .then(res => {
+        if (res?.success && res.summary) {
+          setNcData(prev => ({ ...prev, summary: res.summary }))
+        }
+      })
+      .catch(() => {})
+  }, [isAdmin])
+
+  const openRecycleConfigModal = async () => {
+    try {
+      const res = await api.getNonConnectRecycleConfig()
+      if (res?.success) {
+        const cfg = res.config || {}
+        const ids = Array.isArray(cfg.advisorIds) ? cfg.advisorIds : []
+        setNcConfigModal({
+          enabled: Boolean(cfg.enabled),
+          staleDays: Number(cfg.staleDays) || 7,
+          useAllAdvisors: ids.length === 0,
+          advisorIds: ids,
+          excludePreviousAdvisor: cfg.excludePreviousAdvisor !== false,
+          activeAdvisors: res.activeAdvisors || [],
+          lastRunAt: cfg.lastRunAt || null,
+          lastRunRecycledCount: cfg.lastRunRecycledCount || 0,
+          lastRunMode: cfg.lastRunMode || '',
+          lastRunMessage: cfg.lastRunMessage || '',
+        })
+      }
+    } catch (err) {
+      showNotify?.('error', err.message || 'Failed to load recycle config')
+    }
+  }
+
+  const handleSaveRecycleConfig = async e => {
+    e.preventDefault()
+    if (!ncConfigModal) return
+    if (!ncConfigModal.useAllAdvisors && ncConfigModal.advisorIds.length === 0) {
+      showNotify?.('error', 'Select at least one advisor or choose All Active Sales Advisors.')
+      return
+    }
+    setSavingNcConfig(true)
+    try {
+      const res = await api.saveNonConnectRecycleConfig({
+        enabled: ncConfigModal.enabled,
+        staleDays: Number(ncConfigModal.staleDays) || 7,
+        advisorIds: ncConfigModal.useAllAdvisors ? [] : ncConfigModal.advisorIds,
+        excludePreviousAdvisor: ncConfigModal.excludePreviousAdvisor,
+      })
+      showNotify?.('success', res.message || 'Recycle configuration saved')
+      setNcConfigModal(null)
+      loadNonConnectLeads()
+    } catch (err) {
+      showNotify?.('error', err.message || 'Failed to save recycle configuration')
+    } finally {
+      setSavingNcConfig(false)
+    }
+  }
+
+  const handleManualRecycle = async ({ leadIds = null, runAutoRule = false } = {}) => {
+    if (leadIds && leadIds.length === 0) return
+    const confirmMsg = leadIds
+      ? `Recycle ${leadIds.length} selected Non-Connect lead(s) and re-allocate them to different active sales advisors as NEW LEAD?`
+      : `Run Auto-Recycle now for all Non-Connect leads older than ${ncData.summary?.staleDays || 7} day(s)?`
+    if (!window.confirm(confirmMsg)) return
+
+    setNcRecycling(true)
+    try {
+      const res = await api.triggerNonConnectRecycle({ leadIds, runAutoRule })
+      showNotify?.('success', res.message || `Recycled ${res.recycledCount || 0} lead(s)`)
+      loadNonConnectLeads()
+    } catch (err) {
+      showNotify?.('error', err.message || 'Failed to recycle leads')
+    } finally {
+      setNcRecycling(false)
+    }
+  }
 
   const handleConfirmDupEdit = async e => {
     e.preventDefault()
@@ -325,9 +473,11 @@ export default function LeadManagementView({
                   ? 'Duplication Management'
                   : activeSection === 'status'
                     ? 'Change Lead Status (Force Override)'
-                    : isAdmin
-                      ? 'Manager Approval Requests Queue'
-                      : 'My Submitted Requests'}
+                    : activeSection === 'recycle'
+                      ? 'Lead Recycle (Non-Connect Pool)'
+                      : isAdmin
+                        ? 'Manager Approval Requests Queue'
+                        : 'My Submitted Requests'}
             </div>
             <div style={{ fontSize: 11.5, color: '#64748b' }}>
               {isAdmin
@@ -469,6 +619,71 @@ export default function LeadManagementView({
               </span>
             </div>
           </div>
+
+          {isAdmin && (
+            <div
+              className="template-card"
+              onClick={() => setActiveSection('recycle')}
+              style={{
+                padding: 22,
+                cursor: 'pointer',
+                borderTop: '4px solid #0d9488',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 14,
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <div
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 10,
+                        background: '#f0fdfa',
+                        color: '#0d9488',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <RotateCcw size={20} />
+                    </div>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#0f172a' }}>
+                        Lead Recycle
+                      </h3>
+                      <div style={{ fontSize: 11.5, color: '#64748b' }}>Not-Connect Pool Auto &amp; Manual Re-Allocation</div>
+                    </div>
+                  </div>
+                  {ncData.summary?.totalNonConnectAll > 0 && (
+                    <span
+                      style={{
+                        background: '#ccfbf1',
+                        color: '#0f766e',
+                        fontSize: 11,
+                        fontWeight: 800,
+                        padding: '3px 9px',
+                        borderRadius: 99,
+                      }}
+                    >
+                      {ncData.summary.totalNonConnectAll} Not Connect
+                    </span>
+                  )}
+                </div>
+                <p style={{ margin: 0, fontSize: 12.5, color: '#475569', lineHeight: 1.55 }}>
+                  Auto-reallocate stale Non-Connect leads at 2:00 AM IST or manually recycle them to different active sales advisors as fresh New Leads.
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid #f1f5f9' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#0d9488', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  Open Not-Connect Pool <ArrowRight size={14} />
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1321,6 +1536,627 @@ export default function LeadManagementView({
                 <button type="button" className="btn-pulse-secondary" onClick={() => setStatusModal(null)}>Cancel</button>
                 <button type="submit" className="btn-pulse" disabled={submittingStatus}>
                   {submittingStatus ? 'Submitting...' : isAdmin ? 'Force Update Status' : 'Send Request to Admin'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* SECTION 4: LEAD RECYCLE (NOT-CONNECT POOL + RECYCLED TRACKING) */}
+      {activeSection === 'recycle' && isAdmin && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {/* Top Sub-bar: Pool/Recycled Tabs + Config & Manual Recycle Buttons */}
+          <div
+            className="template-card"
+            style={{
+              padding: '12px 16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'inline-flex', gap: 6, background: '#f1f5f9', padding: 4, borderRadius: 8 }}>
+              {[
+                { id: 'pool', label: `Not-Connect Pool (${ncData.summary?.totalNonConnectAll ?? 0})` },
+                { id: 'recycled', label: `Recycled from Non-Connect (${ncData.summary?.totalRecycledAll ?? 0})` },
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setNcView(tab.id)
+                    setNcPage(1)
+                    setNcSelectedIds([])
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background: ncView === tab.id ? '#0d9488' : 'transparent',
+                    color: ncView === tab.id ? '#fff' : '#334155',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-pulse-secondary"
+                onClick={openRecycleConfigModal}
+                style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              >
+                <Settings size={14} /> Config (2:00 AM IST Cron)
+              </button>
+
+              {ncView === 'pool' && (
+                <>
+                  {ncSelectedIds.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn-pulse"
+                      disabled={ncRecycling}
+                      onClick={() => handleManualRecycle({ leadIds: ncSelectedIds })}
+                      style={{ fontSize: 12, padding: '6px 12px', background: '#0d9488', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                    >
+                      <RotateCcw size={13} /> {ncRecycling ? 'Recycling...' : `Recycle Selected (${ncSelectedIds.length})`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-pulse"
+                    disabled={ncRecycling}
+                    onClick={() => handleManualRecycle({ runAutoRule: true })}
+                    style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                  >
+                    <RotateCcw size={13} />
+                    {ncRecycling
+                      ? 'Running...'
+                      : `Manual Recycle Stale (${ncData.summary?.eligibleAutoCount ?? 0})`}
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                className="btn-pulse-secondary"
+                onClick={loadNonConnectLeads}
+                style={{ fontSize: 12, padding: '6px 10px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              >
+                <RefreshCw size={13} /> Refresh
+              </button>
+            </div>
+          </div>
+
+          {/* Filter Bar (Current Month Default + All Leads Filters) */}
+          <div className="template-card" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ position: 'relative', flex: 1, minWidth: 220 }}>
+                <Search size={14} style={{ position: 'absolute', left: 9, top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                <input
+                  type="text"
+                  value={ncSearch}
+                  onChange={e => {
+                    setNcSearch(e.target.value)
+                    setNcPage(1)
+                  }}
+                  placeholder="Search by name, ID, phone, email, course, advisor..."
+                  style={{ width: '100%', padding: '6px 28px 6px 28px', fontSize: 12.5, borderRadius: 7, border: '1px solid #cbd5e1' }}
+                />
+                {ncSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNcSearch('')
+                      setNcPage(1)
+                    }}
+                    style={{ position: 'absolute', right: 7, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8' }}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+
+              {/* Date Filter (Current Month Default) */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Calendar size={14} color="#64748b" />
+                <select
+                  value={ncDatePreset}
+                  onChange={e => {
+                    setNcDatePreset(e.target.value)
+                    setNcPage(1)
+                  }}
+                  style={{ padding: '6px 10px', fontSize: 12, borderRadius: 7, border: '1px solid #cbd5e1', fontWeight: 600 }}
+                >
+                  <option value="this_month">Current Month (Default)</option>
+                  <option value="today">Today</option>
+                  <option value="last_7">Last 7 Days</option>
+                  <option value="last_30">Last 30 Days</option>
+                  <option value="all">All Time</option>
+                  <option value="custom">Custom Range</option>
+                </select>
+              </div>
+
+              {ncDatePreset === 'custom' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    type="date"
+                    value={ncFrom}
+                    onChange={e => {
+                      setNcFrom(e.target.value)
+                      setNcPage(1)
+                    }}
+                    style={{ padding: '5px 8px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                  <span style={{ fontSize: 12, color: '#64748b' }}>to</span>
+                  <input
+                    type="date"
+                    value={ncTo}
+                    onChange={e => {
+                      setNcTo(e.target.value)
+                      setNcPage(1)
+                    }}
+                    style={{ padding: '5px 8px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <select
+                value={ncRepId}
+                onChange={e => {
+                  setNcRepId(e.target.value)
+                  setNcPage(1)
+                }}
+                style={{ padding: '5px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
+              >
+                <option value="All">All Advisors</option>
+                <option value="UNASSIGNED">Unassigned</option>
+                {salesReps.map(r => (
+                  <option key={r.id || r._id} value={r.id || r._id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={ncQualification}
+                onChange={e => {
+                  setNcQualification(e.target.value)
+                  setNcPage(1)
+                }}
+                style={{ padding: '5px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
+              >
+                <option value="All">All Qualifications</option>
+                {(ncData.filterOptions?.qualifications || []).map(q => (
+                  <option key={q} value={q}>{q}</option>
+                ))}
+              </select>
+
+              <select
+                value={ncSource}
+                onChange={e => {
+                  setNcSource(e.target.value)
+                  setNcPage(1)
+                }}
+                style={{ padding: '5px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1' }}
+              >
+                <option value="All">All Sources</option>
+                {(ncData.filterOptions?.sources || []).map(s => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+
+              <select
+                value={ncCampaign}
+                onChange={e => {
+                  setNcCampaign(e.target.value)
+                  setNcPage(1)
+                }}
+                style={{ padding: '5px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1', maxWidth: 220 }}
+              >
+                <option value="All">All Campaigns</option>
+                {(ncData.filterOptions?.campaigns || []).map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+
+              <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Display:</span>
+                <select
+                  value={ncLimit}
+                  onChange={e => {
+                    setNcLimit(Number(e.target.value))
+                    setNcPage(1)
+                  }}
+                  style={{ padding: '5px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e1', fontWeight: 600 }}
+                >
+                  <option value={20}>20 per page</option>
+                  <option value={30}>30 per page</option>
+                  <option value={50}>50 per page</option>
+                  <option value={100}>100 per page</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Leads Table */}
+          <div className="template-card" style={{ overflow: 'hidden' }}>
+            {ncLoading ? (
+              <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: '#64748b' }}>
+                Loading {ncView === 'pool' ? 'Not-Connect Pool' : 'Recycled Leads'}...
+              </div>
+            ) : ncData.leads.length === 0 ? (
+              <div style={{ padding: 32, textAlign: 'center', fontSize: 13, color: '#64748b' }}>
+                {ncView === 'pool'
+                  ? 'No NON-CONNECT leads found for the selected month / filters.'
+                  : 'No leads recycled from Non-Connect found for the selected month / filters.'}
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table className="leads-table" style={{ width: '100%' }}>
+                  <thead>
+                    <tr>
+                      {ncView === 'pool' && (
+                        <th style={{ width: 34 }}>
+                          <input
+                            type="checkbox"
+                            checked={
+                              ncData.leads.length > 0 &&
+                              ncData.leads.every(l => ncSelectedIds.includes(l.id))
+                            }
+                            onChange={e => {
+                              if (e.target.checked) {
+                                setNcSelectedIds(ncData.leads.map(l => l.id))
+                              } else {
+                                setNcSelectedIds([])
+                              }
+                            }}
+                          />
+                        </th>
+                      )}
+                      <th>Lead</th>
+                      <th>Phone</th>
+                      <th>Course / Qualification</th>
+                      <th>Source / Campaign</th>
+                      <th>{ncView === 'pool' ? 'Current Advisor' : 'Previous → Current Advisor'}</th>
+                      <th>{ncView === 'pool' ? 'Days in Non-Connect' : 'Recycled At / Status'}</th>
+                      <th>Cycles</th>
+                      {ncView === 'pool' && <th style={{ textAlign: 'right' }}>Action</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ncData.leads.map(l => (
+                      <tr key={l.id}>
+                        {ncView === 'pool' && (
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={ncSelectedIds.includes(l.id)}
+                              onChange={e => {
+                                if (e.target.checked) {
+                                  setNcSelectedIds(prev => [...prev, l.id])
+                                } else {
+                                  setNcSelectedIds(prev => prev.filter(id => id !== l.id))
+                                }
+                              }}
+                            />
+                          </td>
+                        )}
+                        <td>
+                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{l.fullName}</div>
+                          <div style={{ fontSize: 11, color: '#64748b', fontFamily: 'monospace' }}>#{l.shortId}</div>
+                        </td>
+                        <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{l.phone || '—'}</td>
+                        <td>
+                          <div style={{ fontWeight: 600, fontSize: 12 }}>{l.courseProgram || '—'}</div>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>{l.qualification || '—'}</div>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 600, fontSize: 12 }}>{l.leadSource || l.source || '—'}</div>
+                          {l.campaignName && (
+                            <div style={{ fontSize: 11, color: '#64748b', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {l.campaignName}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {ncView === 'pool' ? (
+                            <span style={{ fontWeight: 600, color: '#334155', fontSize: 12 }}>
+                              {l.assignedTo?.repName || 'Unassigned'}
+                            </span>
+                          ) : (
+                            <div style={{ fontSize: 12 }}>
+                              <span style={{ color: '#64748b' }}>{l.lastNonConnectAdvisor?.repName || '—'}</span>
+                              <span style={{ margin: '0 4px', color: '#0d9488', fontWeight: 800 }}>→</span>
+                              <span style={{ fontWeight: 700, color: '#0f172a' }}>{l.assignedTo?.repName || 'Unassigned'}</span>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {ncView === 'pool' ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span
+                                style={{
+                                  padding: '2px 8px',
+                                  borderRadius: 99,
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  background: l.isStaleEligible ? '#fef3c7' : '#f1f5f9',
+                                  color: l.isStaleEligible ? '#b45309' : '#475569',
+                                }}
+                              >
+                                {l.daysInNonConnect}d
+                              </span>
+                              {l.isStaleEligible && (
+                                <span style={{ fontSize: 10.5, fontWeight: 700, color: '#0d9488' }}>Eligible</span>
+                              )}
+                            </div>
+                          ) : (
+                            <div style={{ fontSize: 11.5 }}>
+                              <div style={{ fontWeight: 700, color: '#0f172a' }}>{l.leadStatus}</div>
+                              <div style={{ color: '#64748b' }}>
+                                {l.lastNonConnectRecycledAt
+                                  ? new Date(l.lastNonConnectRecycledAt).toLocaleString('en-IN')
+                                  : '—'}
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              padding: '2px 7px',
+                              borderRadius: 99,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              background: l.nonConnectRecycleCount > 0 ? '#ccfbf1' : '#f1f5f9',
+                              color: l.nonConnectRecycleCount > 0 ? '#0f766e' : '#64748b',
+                            }}
+                          >
+                            {l.nonConnectRecycleCount || 0}x
+                          </span>
+                        </td>
+                        {ncView === 'pool' && (
+                          <td style={{ textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              disabled={ncRecycling}
+                              onClick={() => handleManualRecycle({ leadIds: [l.id] })}
+                              className="btn-pulse-secondary"
+                              style={{ fontSize: 11.5, padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                            >
+                              <RotateCcw size={12} /> Recycle
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* Pagination Footer */}
+            {ncData.pagination?.total > 0 && (
+              <div
+                style={{
+                  padding: '10px 16px',
+                  borderTop: '1px solid #e2e8f0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  fontSize: 12,
+                  color: '#475569',
+                }}
+              >
+                <span>
+                  Showing page <strong>{ncData.pagination.page}</strong> of{' '}
+                  <strong>{ncData.pagination.totalPages}</strong> ({ncData.pagination.total} leads)
+                </span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn-pulse-secondary"
+                    disabled={ncPage <= 1}
+                    onClick={() => setNcPage(p => Math.max(1, p - 1))}
+                    style={{ fontSize: 12, padding: '4px 10px' }}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-pulse-secondary"
+                    disabled={ncPage >= (ncData.pagination.totalPages || 1)}
+                    onClick={() => setNcPage(p => p + 1)}
+                    style={{ fontSize: 12, padding: '4px 10px' }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* RECYCLE CONFIG MODAL */}
+      {ncConfigModal && (
+        <div className="modal-overlay" style={{ zIndex: 120 }}>
+          <div className="modal-card" style={{ maxWidth: 520, width: '95%' }}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Settings size={16} color="#0d9488" />
+                <span style={{ fontWeight: 800 }}>Non-Connect Auto-Recycle Configuration</span>
+              </div>
+              <button type="button" className="modal-close-btn" onClick={() => setNcConfigModal(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveRecycleConfig}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 16 }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    padding: 12,
+                    borderRadius: 8,
+                    background: ncConfigModal.enabled ? '#f0fdfa' : '#f8fafc',
+                    border: `1px solid ${ncConfigModal.enabled ? '#5eead4' : '#e2e8f0'}`,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={ncConfigModal.enabled}
+                    onChange={e => setNcConfigModal(prev => ({ ...prev, enabled: e.target.checked }))}
+                    style={{ marginTop: 3 }}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: '#0f172a' }}>
+                      Enable Daily Auto-Recycle Cron (2:00 AM IST)
+                    </div>
+                    <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                      Automatically runs every day at 2:00 AM IST (Asia/Kolkata) to re-allocate stale NON-CONNECT leads to different active advisors as fresh NEW LEADs.
+                    </div>
+                  </div>
+                </label>
+
+                <label style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                  Recycle After (Days in Non-Connect)
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    required
+                    value={ncConfigModal.staleDays}
+                    onChange={e => setNcConfigModal(prev => ({ ...prev, staleDays: e.target.value }))}
+                    style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                  />
+                  <span style={{ display: 'block', fontSize: 11, color: '#64748b', marginTop: 3, fontWeight: 400 }}>
+                    e.g., 7 = leads staying in NON-CONNECT for 7+ days will be recycled.
+                  </span>
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={ncConfigModal.excludePreviousAdvisor}
+                    onChange={e => setNcConfigModal(prev => ({ ...prev, excludePreviousAdvisor: e.target.checked }))}
+                  />
+                  <span>Exclude current advisor (always assign to a different active advisor when available)</span>
+                </label>
+
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: '#0f172a', marginBottom: 8 }}>
+                    <Users size={14} color="#0d9488" />
+                    <span>Recycle Assignment Advisors</span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => setNcConfigModal(prev => ({ ...prev, useAllAdvisors: true }))}
+                      style={{
+                        flex: 1,
+                        padding: '7px 10px',
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: ncConfigModal.useAllAdvisors ? '1.5px solid #0d9488' : '1px solid #cbd5e1',
+                        background: ncConfigModal.useAllAdvisors ? '#f0fdfa' : '#fff',
+                        color: ncConfigModal.useAllAdvisors ? '#0f766e' : '#475569',
+                      }}
+                    >
+                      All Active Advisors (Default)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNcConfigModal(prev => ({ ...prev, useAllAdvisors: false }))}
+                      style={{
+                        flex: 1,
+                        padding: '7px 10px',
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: !ncConfigModal.useAllAdvisors ? '1.5px solid #0d9488' : '1px solid #cbd5e1',
+                        background: !ncConfigModal.useAllAdvisors ? '#f0fdfa' : '#fff',
+                        color: !ncConfigModal.useAllAdvisors ? '#0f766e' : '#475569',
+                      }}
+                    >
+                      Select Specific Advisors
+                    </button>
+                  </div>
+
+                  {!ncConfigModal.useAllAdvisors && (
+                    <div style={{ maxHeight: 180, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, paddingRight: 4 }}>
+                      {(ncConfigModal.activeAdvisors || []).map(rep => {
+                        const checked = ncConfigModal.advisorIds.includes(rep.id)
+                        return (
+                          <label
+                            key={rep.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '6px 8px',
+                              borderRadius: 6,
+                              background: checked ? '#f0fdfa' : '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              fontSize: 12,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={e => {
+                                  setNcConfigModal(prev => ({
+                                    ...prev,
+                                    advisorIds: e.target.checked
+                                      ? [...prev.advisorIds, rep.id]
+                                      : prev.advisorIds.filter(id => id !== rep.id),
+                                  }))
+                                }}
+                              />
+                              <span style={{ fontWeight: 600, color: '#0f172a' }}>{rep.name}</span>
+                            </span>
+                            <span style={{ fontSize: 11, color: rep.paused ? '#d97706' : '#059669', fontWeight: 600 }}>
+                              {rep.paused ? 'Paused' : 'Active'}
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {ncConfigModal.lastRunAt && (
+                  <div style={{ fontSize: 11.5, color: '#475569', background: '#f8fafc', padding: '8px 10px', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+                    <strong>Last Run ({ncConfigModal.lastRunMode || 'manual'}):</strong>{' '}
+                    {new Date(ncConfigModal.lastRunAt).toLocaleString('en-IN')} — {ncConfigModal.lastRunMessage}
+                  </div>
+                )}
+              </div>
+              <div className="modal-footer" style={{ padding: '10px 16px', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="btn-pulse-secondary" onClick={() => setNcConfigModal(null)}>Cancel</button>
+                <button type="submit" className="btn-pulse" disabled={savingNcConfig} style={{ background: '#0d9488' }}>
+                  {savingNcConfig ? 'Saving...' : 'Save Configuration'}
                 </button>
               </div>
             </form>
