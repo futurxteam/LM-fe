@@ -731,7 +731,7 @@ export default function MarketingDashboard({ user, onLogout }) {
                           <th>Source / Campaign</th>
                           <th>Assigned Advisor</th>
                           <th>Status</th>
-                          <th>Created</th>
+                          <th>Arrived (Date &amp; Time)</th>
                           <th style={{ textAlign: 'right' }}>Details</th>
                         </tr>
                       </thead>
@@ -777,10 +777,22 @@ export default function MarketingDashboard({ user, onLogout }) {
                                   {lead.leadStatus || 'NEW LEAD'}
                                 </span>
                               </td>
-                              <td style={{ fontSize: 11.5, color: '#64748b', whiteSpace: 'nowrap' }}>
-                                {lead.createdTime
-                                  ? new Date(lead.createdTime).toLocaleDateString('en-IN')
-                                  : '—'}
+                              <td style={{ fontSize: 11.5, color: '#475569', whiteSpace: 'nowrap' }}>
+                                {(() => {
+                                  const ts = lead.createdTime || lead.createdAt
+                                  if (!ts) return '—'
+                                  const d = new Date(ts)
+                                  return (
+                                    <div>
+                                      <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                                        {d.toLocaleDateString('en-IN')}
+                                      </div>
+                                      <div style={{ fontSize: 10.5, color: '#64748b' }}>
+                                        {d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                                      </div>
+                                    </div>
+                                  )
+                                })()}
                               </td>
                               <td style={{ textAlign: 'right' }}>
                                 <button
@@ -850,12 +862,13 @@ export default function MarketingDashboard({ user, onLogout }) {
         </div>
       </main>
 
-      {/* META CONFIG & SYNC MODAL (Shared with Admin features) */}
+      {/* META CONFIG & SYNC MODAL (View-Only for Marketing) */}
       <MetaConfigModal
         open={showMetaModal}
         onClose={() => setShowMetaModal(false)}
         salesReps={salesReps}
         showNotify={showNotify}
+        readOnly={true}
         onSyncComplete={() => {
           loadOverview()
           if (activeTab === 'all-leads') loadLeadsList()
@@ -902,6 +915,17 @@ export default function MarketingDashboard({ user, onLogout }) {
                 <div>
                   <span style={{ color: '#64748b' }}>Campaign:</span>{' '}
                   <strong>{selectedLead.campaignName || '—'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: '#64748b' }}>Arrived:</span>{' '}
+                  <strong>
+                    {selectedLead.createdTime || selectedLead.createdAt
+                      ? new Date(selectedLead.createdTime || selectedLead.createdAt).toLocaleString('en-IN', {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        })
+                      : '—'}
+                  </strong>
                 </div>
               </div>
 

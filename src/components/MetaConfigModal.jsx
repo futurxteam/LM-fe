@@ -32,6 +32,7 @@ export default function MetaConfigModal({
   salesReps = [],
   showNotify = null,
   onSyncComplete = null,
+  readOnly = false,
 }) {
   const [metaTab, setMetaTab] = useState('forms') // 'credentials' | 'forms' | 'alerts'
   const [metaConfig, setMetaConfig] = useState(null)
@@ -117,7 +118,7 @@ export default function MetaConfigModal({
               .finally(() => setFetchingMetaForms(false))
           }
         } else {
-          setMetaTab('credentials')
+          setMetaTab(readOnly ? 'forms' : 'credentials')
         }
         if (res.config.alerts) {
           setMetaAlerts({
@@ -552,33 +553,37 @@ export default function MetaConfigModal({
                 onClick={() => setMetaTab('forms')}
               >
                 <FileSpreadsheet size={15} />
-                <span>Select &amp; Save Forms</span>
+                <span>{readOnly ? 'Select & Save Forms' : 'Select & Save Forms'}</span>
                 {metaForms.filter(f => f.active).length > 0 && (
                   <span className="meta-badge-count" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
                     {metaForms.filter(f => f.active).length} Active
                   </span>
                 )}
               </button>
-              <button
-                className={`meta-sub-tab-btn ${metaTab === 'credentials' ? 'active' : ''}`}
-                onClick={() => setMetaTab('credentials')}
-              >
-                <Key size={15} />
-                <span>Credentials &amp; Page ID</span>
-                {metaConfig?.hasToken && (
-                  <span className="meta-badge-count" style={{ background: '#dcfce7', color: '#166534' }}>
-                    Connected
-                  </span>
-                )}
-              </button>
-              <button
-                className={`meta-sub-tab-btn ${metaTab === 'alerts' ? 'active' : ''}`}
-                onClick={() => setMetaTab('alerts')}
-              >
-                <Bell size={15} />
-                <span>Real-Time Alerts</span>
-                {metaAlerts.soundAlert && <Volume2 size={13} color="#16a34a" />}
-              </button>
+              {!readOnly && (
+                <>
+                  <button
+                    className={`meta-sub-tab-btn ${metaTab === 'credentials' ? 'active' : ''}`}
+                    onClick={() => setMetaTab('credentials')}
+                  >
+                    <Key size={15} />
+                    <span>Credentials &amp; Page ID</span>
+                    {metaConfig?.hasToken && (
+                      <span className="meta-badge-count" style={{ background: '#dcfce7', color: '#166534' }}>
+                        Connected
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    className={`meta-sub-tab-btn ${metaTab === 'alerts' ? 'active' : ''}`}
+                    onClick={() => setMetaTab('alerts')}
+                  >
+                    <Bell size={15} />
+                    <span>Real-Time Alerts</span>
+                    {metaAlerts.soundAlert && <Volume2 size={13} color="#16a34a" />}
+                  </button>
+                </>
+              )}
             </div>
 
             <div className="modal-body" style={{ maxHeight: '68vh', overflowY: 'auto' }}>
@@ -605,35 +610,39 @@ export default function MetaConfigModal({
                         <RefreshCw size={13} className={fetchingMetaForms ? 'spin' : ''} />
                         <span>{fetchingMetaForms ? 'Fetching Campaigns...' : 'Refresh Forms & Campaigns'}</span>
                       </button>
-                      <button
-                        type="button"
-                        className="btn-pulse-secondary"
-                        onClick={() => handleTriggerMetaSync(true)}
-                        disabled={syncingMetaLeads || metaForms.filter(f => f.active).length === 0}
-                        style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                        title="Re-check all historical leads from active forms and import any missing candidates"
-                      >
-                        <RotateCcw size={13} />
-                        <span>Full Resync (All)</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-pulse"
-                        onClick={() => handleTriggerMetaSync(false)}
-                        disabled={syncingMetaLeads || metaForms.filter(f => f.active).length === 0}
-                        style={{
-                          background: 'linear-gradient(135deg, #1877f2 0%, #0d5cb6 100%)',
-                          fontSize: 12,
-                          padding: '6px 14px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                        }}
-                        title="Fetch only new leads submitted after the last successful sync"
-                      >
-                        <Zap size={14} />
-                        <span>{syncingMetaLeads ? 'Syncing...' : 'Sync Leads Now'}</span>
-                      </button>
+                      {!readOnly && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn-pulse-secondary"
+                            onClick={() => handleTriggerMetaSync(true)}
+                            disabled={syncingMetaLeads || metaForms.filter(f => f.active).length === 0}
+                            style={{ fontSize: 12, padding: '6px 12px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                            title="Re-check all historical leads from active forms and import any missing candidates"
+                          >
+                            <RotateCcw size={13} />
+                            <span>Full Resync (All)</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-pulse"
+                            onClick={() => handleTriggerMetaSync(false)}
+                            disabled={syncingMetaLeads || metaForms.filter(f => f.active).length === 0}
+                            style={{
+                              background: 'linear-gradient(135deg, #1877f2 0%, #0d5cb6 100%)',
+                              fontSize: 12,
+                              padding: '6px 14px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                            title="Fetch only new leads submitted after the last successful sync"
+                          >
+                            <Zap size={14} />
+                            <span>{syncingMetaLeads ? 'Syncing...' : 'Sync Leads Now'}</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -986,16 +995,18 @@ export default function MetaConfigModal({
                                 {getAssignedLabel(form)}
                               </strong>
                             </span>
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation()
-                                setAssigningForm(form)
-                              }}
-                              style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
-                            >
-                              Change
-                            </button>
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                onClick={e => {
+                                  e.stopPropagation()
+                                  setAssigningForm(form)
+                                }}
+                                style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                              >
+                                Change
+                              </button>
+                            )}
                           </div>
 
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }} onClick={e => e.stopPropagation()}>
@@ -1250,7 +1261,7 @@ export default function MetaConfigModal({
               )}
 
               {/* TAB 2: CREDENTIALS & PAGE ID */}
-              {metaTab === 'credentials' && (
+              {!readOnly && metaTab === 'credentials' && (
                 <div>
                   <div style={{ marginBottom: 16 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
@@ -1349,7 +1360,7 @@ export default function MetaConfigModal({
               )}
 
               {/* TAB 3: REAL-TIME ALERTS SETUP */}
-              {metaTab === 'alerts' && (
+              {!readOnly && metaTab === 'alerts' && (
                 <div>
                   <div style={{ marginBottom: 16 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
@@ -1604,33 +1615,36 @@ export default function MetaConfigModal({
                   </button>
                 ))}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn-pulse-secondary"
-                  style={{ fontSize: 11.5, padding: '4px 8px' }}
-                  onClick={() =>
-                    setPreviewSelectedIds(
-                      previewLeads.filter(l => l.systemState === 'NOT_IN_SYSTEM' || !l.isExistingInDb).map(l => l.metaLeadId)
-                    )
-                  }
-                >
-                  Select All New
-                </button>
-                <button type="button" className="btn-pulse-secondary" style={{ fontSize: 11.5, padding: '4px 8px' }} onClick={() => setPreviewSelectedIds([])}>
-                  Clear
-                </button>
-              </div>
+              {!readOnly && (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn-pulse-secondary"
+                    style={{ fontSize: 11.5, padding: '4px 8px' }}
+                    onClick={() =>
+                      setPreviewSelectedIds(
+                        previewLeads.filter(l => l.systemState === 'NOT_IN_SYSTEM' || !l.isExistingInDb).map(l => l.metaLeadId)
+                      )
+                    }
+                  >
+                    Select All New
+                  </button>
+                  <button type="button" className="btn-pulse-secondary" style={{ fontSize: 11.5, padding: '4px 8px' }} onClick={() => setPreviewSelectedIds([])}>
+                    Clear
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="modal-body" style={{ padding: 0, overflowY: 'auto', maxHeight: '54vh' }}>
               <table className="leads-table" style={{ width: '100%' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 32 }} />
+                    {!readOnly && <th style={{ width: 32 }} />}
                     <th>Candidate</th>
                     <th>Phone</th>
                     <th>Course / Qualification</th>
+                    <th>Arrived</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -1639,18 +1653,20 @@ export default function MetaConfigModal({
                     const checked = previewSelectedIds.includes(l.metaLeadId)
                     return (
                       <tr key={l.metaLeadId}>
-                        <td>
-                          <input
-                            type="checkbox"
-                            disabled={l.isExistingInDb}
-                            checked={checked}
-                            onChange={() =>
-                              setPreviewSelectedIds(prev =>
-                                prev.includes(l.metaLeadId) ? prev.filter(id => id !== l.metaLeadId) : [...prev, l.metaLeadId]
-                              )
-                            }
-                          />
-                        </td>
+                        {!readOnly && (
+                          <td>
+                            <input
+                              type="checkbox"
+                              disabled={l.isExistingInDb}
+                              checked={checked}
+                              onChange={() =>
+                                setPreviewSelectedIds(prev =>
+                                  prev.includes(l.metaLeadId) ? prev.filter(id => id !== l.metaLeadId) : [...prev, l.metaLeadId]
+                                )
+                              }
+                            />
+                          </td>
+                        )}
                         <td>
                           <div style={{ fontWeight: 700 }}>{l.fullName}</div>
                           <div style={{ fontSize: 11, color: '#64748b' }}>{l.email || '—'}</div>
@@ -1659,6 +1675,18 @@ export default function MetaConfigModal({
                         <td style={{ fontSize: 12 }}>
                           <div>{l.courseProgram || '—'}</div>
                           <div style={{ fontSize: 11, color: '#64748b' }}>{l.qualification || '—'}</div>
+                        </td>
+                        <td style={{ fontSize: 11.5, color: '#475569', whiteSpace: 'nowrap' }}>
+                          {l.createdTime ? (
+                            <>
+                              <div>{new Date(l.createdTime).toLocaleDateString('en-IN')}</div>
+                              <div style={{ fontSize: 10.5, color: '#64748b' }}>
+                                {new Date(l.createdTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                              </div>
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td>
                           <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 11, fontWeight: 700, background: l.isExistingInDb ? '#fef3c7' : '#dcfce7', color: l.isExistingInDb ? '#b45309' : '#15803d' }}>
@@ -1676,9 +1704,11 @@ export default function MetaConfigModal({
               <button type="button" className="btn-pulse-secondary" onClick={() => setShowFormPreviewModal(false)}>
                 Close
               </button>
-              <button type="button" className="btn-pulse" disabled={importingPreview || previewSelectedIds.length === 0} onClick={handleImportSelectedLeads}>
-                Import Selected ({previewSelectedIds.length})
-              </button>
+              {!readOnly && (
+                <button type="button" className="btn-pulse" disabled={importingPreview || previewSelectedIds.length === 0} onClick={handleImportSelectedLeads}>
+                  Import Selected ({previewSelectedIds.length})
+                </button>
+              )}
             </div>
           </div>
         </div>
