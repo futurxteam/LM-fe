@@ -253,6 +253,8 @@ export default function LeadManagementView({
         setNcConfigModal({
           enabled: Boolean(cfg.enabled),
           staleDays: Number(cfg.staleDays) || 7,
+          maxCycles: cfg.maxCycles !== undefined ? Number(cfg.maxCycles) : 3,
+          afterLimitAction: cfg.afterLimitAction || 'stay_non_connect',
           useAllAdvisors: ids.length === 0,
           advisorIds: ids,
           excludePreviousAdvisor: cfg.excludePreviousAdvisor !== false,
@@ -280,6 +282,8 @@ export default function LeadManagementView({
       const res = await api.saveNonConnectRecycleConfig({
         enabled: ncConfigModal.enabled,
         staleDays: Number(ncConfigModal.staleDays) || 7,
+        maxCycles: ncConfigModal.maxCycles === '' ? 0 : Number(ncConfigModal.maxCycles),
+        afterLimitAction: ncConfigModal.afterLimitAction || 'stay_non_connect',
         advisorIds: ncConfigModal.useAllAdvisors ? [] : ncConfigModal.advisorIds,
         excludePreviousAdvisor: ncConfigModal.excludePreviousAdvisor,
       })
@@ -1913,18 +1917,34 @@ export default function LeadManagementView({
                           )}
                         </td>
                         <td>
-                          <span
-                            style={{
-                              padding: '2px 7px',
-                              borderRadius: 99,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              background: l.nonConnectRecycleCount > 0 ? '#ccfbf1' : '#f1f5f9',
-                              color: l.nonConnectRecycleCount > 0 ? '#0f766e' : '#64748b',
-                            }}
-                          >
-                            {l.nonConnectRecycleCount || 0}x
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                            <span
+                              style={{
+                                padding: '2px 7px',
+                                borderRadius: 99,
+                                fontSize: 11,
+                                fontWeight: 700,
+                                background: l.isLimitReached
+                                  ? '#fee2e2'
+                                  : l.nonConnectRecycleCount > 0
+                                    ? '#ccfbf1'
+                                    : '#f1f5f9',
+                                color: l.isLimitReached
+                                  ? '#b91c1c'
+                                  : l.nonConnectRecycleCount > 0
+                                    ? '#0f766e'
+                                    : '#64748b',
+                              }}
+                            >
+                              {l.nonConnectRecycleCount || 0}
+                              {ncData.summary?.maxCycles > 0 ? ` / ${ncData.summary.maxCycles}x` : 'x'}
+                            </span>
+                            {l.isLimitReached && (
+                              <span style={{ fontSize: 10.5, fontWeight: 700, color: '#b91c1c' }}>
+                                Limit Reached
+                              </span>
+                            )}
+                          </div>
                         </td>
                         {ncView === 'pool' && (
                           <td style={{ textAlign: 'right' }}>
@@ -1935,7 +1955,7 @@ export default function LeadManagementView({
                               className="btn-pulse-secondary"
                               style={{ fontSize: 11.5, padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                             >
-                              <RotateCcw size={12} /> Recycle
+                              <RotateCcw size={12} /> {l.isLimitReached ? 'Apply Limit' : 'Recycle'}
                             </button>
                           </td>
                         )}
@@ -2034,21 +2054,59 @@ export default function LeadManagementView({
                   </div>
                 </label>
 
-                <label style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
-                  Recycle After (Days in Non-Connect)
-                  <input
-                    type="number"
-                    min={1}
-                    max={180}
-                    required
-                    value={ncConfigModal.staleDays}
-                    onChange={e => setNcConfigModal(prev => ({ ...prev, staleDays: e.target.value }))}
-                    style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-                  />
-                  <span style={{ display: 'block', fontSize: 11, color: '#64748b', marginTop: 3, fontWeight: 400 }}>
-                    e.g., 7 = leads staying in NON-CONNECT for 7+ days will be recycled.
-                  </span>
-                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <label style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                    Recycle After (Days in Non-Connect)
+                    <input
+                      type="number"
+                      min={1}
+                      max={180}
+                      required
+                      value={ncConfigModal.staleDays}
+                      onChange={e => setNcConfigModal(prev => ({ ...prev, staleDays: e.target.value }))}
+                      style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                    />
+                    <span style={{ display: 'block', fontSize: 11, color: '#64748b', marginTop: 3, fontWeight: 400 }}>
+                      e.g., 7 = stale after 7+ days.
+                    </span>
+                  </label>
+
+                  <label style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                    Cycle Limit (Max Recycles)
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      required
+                      value={ncConfigModal.maxCycles}
+                      onChange={e => setNcConfigModal(prev => ({ ...prev, maxCycles: e.target.value }))}
+                      style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                    />
+                    <span style={{ display: 'block', fontSize: 11, color: '#64748b', marginTop: 3, fontWeight: 400 }}>
+                      After limit, lead is not cycled (0 = unlimited).
+                    </span>
+                  </label>
+                </div>
+
+                {Number(ncConfigModal.maxCycles) > 0 && (
+                  <label style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
+                    After Cycle Limit Reached
+                    <select
+                      value={ncConfigModal.afterLimitAction}
+                      onChange={e => setNcConfigModal(prev => ({ ...prev, afterLimitAction: e.target.value }))}
+                      style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12.5, fontWeight: 600 }}
+                    >
+                      <option value="stay_non_connect">Stay in Non-Connect (Default)</option>
+                      <option value="move_to_lost">Move to LOST</option>
+                      <option value="remove_lead">To Be Removed (Delete Lead)</option>
+                    </select>
+                    {ncConfigModal.afterLimitAction === 'remove_lead' && (
+                      <span style={{ display: 'block', fontSize: 11, color: '#dc2626', marginTop: 3, fontWeight: 600 }}>
+                        Warning: Leads exceeding {ncConfigModal.maxCycles} cycle(s) will be permanently deleted when processed.
+                      </span>
+                    )}
+                  </label>
+                )}
 
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
                   <input
