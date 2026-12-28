@@ -220,8 +220,16 @@ export default function StaffHistoryDrawer({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: 10 }}>
             <div className="template-card" style={{ padding: '10px 12px' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Assigned</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>{summary.currentlyAssigned ?? summary.totalAllocatedHistory ?? 0}</div>
-              <div style={{ fontSize: 10, color: '#64748b' }}>History: {summary.totalAllocatedHistory || 0}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>
+                {user.active === false
+                  ? summary.totalAllocatedHistory ?? 0
+                  : summary.currentlyAssigned ?? summary.totalAllocatedHistory ?? 0}
+              </div>
+              <div style={{ fontSize: 10, color: '#64748b' }}>
+                {user.active === false
+                  ? `Currently Held: ${summary.currentlyAssigned ?? 0}`
+                  : `History: ${summary.totalAllocatedHistory || 0}`}
+              </div>
             </div>
             <div className="template-card" style={{ padding: '10px 12px', borderTop: '3px solid #0284c7' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#0369a1', textTransform: 'uppercase' }}>Current Active</div>

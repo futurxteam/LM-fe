@@ -8815,6 +8815,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                             }}
                           >
                             <option value="pool">Return open leads to System Pool (Unassigned)</option>
+                            <option value="round-robin">Auto Round-Robin to Active Sales Advisors</option>
                             {salesReps
                               .filter(r => String(r.id) !== String(disablingUser.id))
                               .map(r => (
