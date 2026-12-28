@@ -872,27 +872,32 @@ export const api = {
 
   // Non-Connect Lead Recycle (Admin)
   getNonConnectLeads: async (params = {}) => {
+    const { poolType = 'non_connect', ...rest } = params
     const query = new URLSearchParams()
-    Object.entries(params).forEach(([k, v]) => {
+    Object.entries(rest).forEach(([k, v]) => {
       if (v !== '' && v != null) query.append(k, String(v))
     })
     const qs = query.toString()
-    return await request(`/lead-management/non-connect/leads${qs ? `?${qs}` : ''}`, { method: 'GET' })
+    const basePath = poolType === 'cold' ? '/lead-management/cold/leads' : '/lead-management/non-connect/leads'
+    return await request(`${basePath}${qs ? `?${qs}` : ''}`, { method: 'GET' })
   },
 
-  getNonConnectRecycleConfig: async () => {
-    return await request('/lead-management/non-connect/config', { method: 'GET' })
+  getNonConnectRecycleConfig: async (poolType = 'non_connect') => {
+    const basePath = poolType === 'cold' ? '/lead-management/cold/config' : '/lead-management/non-connect/config'
+    return await request(basePath, { method: 'GET' })
   },
 
-  saveNonConnectRecycleConfig: async payload => {
-    return await request('/lead-management/non-connect/config', {
+  saveNonConnectRecycleConfig: async (payload, poolType = 'non_connect') => {
+    const basePath = poolType === 'cold' ? '/lead-management/cold/config' : '/lead-management/non-connect/config'
+    return await request(basePath, {
       method: 'PUT',
       body: JSON.stringify(payload),
     })
   },
 
-  triggerNonConnectRecycle: async payload => {
-    return await request('/lead-management/non-connect/recycle', {
+  triggerNonConnectRecycle: async (payload, poolType = 'non_connect') => {
+    const basePath = poolType === 'cold' ? '/lead-management/cold/recycle' : '/lead-management/non-connect/recycle'
+    return await request(basePath, {
       method: 'POST',
       body: JSON.stringify(payload),
     })

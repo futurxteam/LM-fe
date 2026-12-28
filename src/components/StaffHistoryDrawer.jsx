@@ -221,12 +221,12 @@ export default function StaffHistoryDrawer({
             <div className="template-card" style={{ padding: '10px 12px' }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Total Assigned</div>
               <div style={{ fontSize: 20, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>
-                {user.active === false
+                {staff?.active === false
                   ? summary.totalAllocatedHistory ?? 0
                   : summary.currentlyAssigned ?? summary.totalAllocatedHistory ?? 0}
               </div>
               <div style={{ fontSize: 10, color: '#64748b' }}>
-                {user.active === false
+                {staff?.active === false
                   ? `Currently Held: ${summary.currentlyAssigned ?? 0}`
                   : `History: ${summary.totalAllocatedHistory || 0}`}
               </div>

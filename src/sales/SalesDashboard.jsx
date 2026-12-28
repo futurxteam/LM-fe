@@ -1689,14 +1689,17 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
                         <div>
                           <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
                             <span>Lead Conversion</span>
-                            <InfoHint text="Calculation: (Aggregate Business Counts ÷ Leads Assigned Counts) × 100" />
+                            <InfoHint text="Calculation: (Aggregate Business Counts ÷ Effective Assigned Leads [excl. Non-Prospect & Non-Connect]) × 100" />
                           </div>
                           <div className="stage-stat-value" style={{ color: '#0284c7', fontSize: 24 }}>
                             {ov.leadConversionRate || 0}%
                           </div>
                         </div>
                         <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
-                          <span><strong>{ov.aggregateBusinessCount || 0}</strong> business / <strong>{ov.assignedCount || 0}</strong> assigned</span>
+                          <span>
+                            <strong>{ov.aggregateBusinessCount || 0}</strong> business /{' '}
+                            <strong>{Math.max(0, (ov.assignedCount || 0) - (ov.nonProspectCount || 0) - (ov.nonConnectCount || 0))}</strong> eligible
+                          </span>
                           <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
                         </div>
                       </div>

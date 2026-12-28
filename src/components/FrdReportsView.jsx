@@ -104,8 +104,8 @@ export default function FrdReportsView({
     status: 'Lead Status Report',
   }
   const titleHintMap = {
-    business: 'Tracks Leads Allocated, Lead Conversion %, Aggregate Business (Turnover), Qualified/Converted/Onboarded counts, Sales Revenue (Qualified + Converted + Onboarded), and Admission Revenue (Converted + Onboarded).',
-    conversion: 'Compares allocated lead cohorts with Aggregate, Qualified, Converted, Onboarded, and Business Conversion ratios.',
+    business: 'Tracks Leads Allocated, Lead Conversion % (excl. Non-Prospect & Non-Connect), Aggregate Business (Turnover), Qualified/Converted/Onboarded counts, Sales Revenue (Qualified + Converted + Onboarded), and Admission Revenue (Converted + Onboarded).',
+    conversion: 'Compares effective allocated lead cohorts (excl. Non-Prospect & Non-Connect) with Aggregate, Qualified, Converted, Onboarded, and Business Conversion ratios.',
     status: 'Distribution of assigned leads across HOT, WARM, COLD, LOST, NON-CONNECT, NON PROSPECT & Other statuses reconciled to 100%.',
   }
 

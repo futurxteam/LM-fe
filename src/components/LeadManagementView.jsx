@@ -78,7 +78,11 @@ export default function LeadManagementView({
   const [reviewingId, setReviewingId] = useState(null)
 
   // Non-Connect Lead Recycle state (Admin)
+  const [ncPoolType, setNcPoolType] = useState('non_connect') // 'non_connect' | 'cold'
   const [ncView, setNcView] = useState('pool') // 'pool' | 'recycled'
+  const isColdPool = ncPoolType === 'cold'
+  const poolLabel = isColdPool ? 'Cold' : 'Non-Connect'
+  const poolStayAction = isColdPool ? 'stay_cold' : 'stay_non_connect'
   const [ncDatePreset, setNcDatePreset] = useState('this_month')
   const [ncFrom, setNcFrom] = useState('')
   const [ncTo, setNcTo] = useState('')
@@ -197,6 +201,7 @@ export default function LeadManagementView({
     setNcLoading(true)
     try {
       const res = await api.getNonConnectLeads({
+        poolType: ncPoolType,
         view: ncView,
         datePreset: ncDatePreset,
         from: ncDatePreset === 'custom' ? ncFrom : '',
@@ -219,11 +224,11 @@ export default function LeadManagementView({
         setNcSelectedIds([])
       }
     } catch (err) {
-      showNotifyRef.current?.('error', err.message || 'Failed to load Non-Connect leads')
+      showNotifyRef.current?.('error', err.message || `Failed to load ${ncPoolType === 'cold' ? 'Cold' : 'Non-Connect'} leads`)
     } finally {
       setNcLoading(false)
     }
-  }, [isAdmin, ncView, ncDatePreset, ncFrom, ncTo, ncSearch, ncRepId, ncQualification, ncSource, ncCampaign, ncPage, ncLimit])
+  }, [isAdmin, ncPoolType, ncView, ncDatePreset, ncFrom, ncTo, ncSearch, ncRepId, ncQualification, ncSource, ncCampaign, ncPage, ncLimit])
 
   useEffect(() => {
     if (activeSection === 'recycle' && isAdmin) {
@@ -246,16 +251,17 @@ export default function LeadManagementView({
 
   const openRecycleConfigModal = async () => {
     try {
-      const res = await api.getNonConnectRecycleConfig()
+      const res = await api.getNonConnectRecycleConfig(ncPoolType)
       if (res?.success) {
         const cfg = res.config || {}
         const ids = Array.isArray(cfg.advisorIds) ? cfg.advisorIds : []
         setNcConfigModal({
+          poolType: ncPoolType,
           enabled: Boolean(cfg.enabled),
-          cronTimeIst: cfg.cronTimeIst || '09:00',
+          cronTimeIst: cfg.cronTimeIst || (isColdPool ? '09:30' : '09:00'),
           staleDays: Number(cfg.staleDays) || 7,
           maxCycles: cfg.maxCycles !== undefined ? Number(cfg.maxCycles) : 3,
-          afterLimitAction: cfg.afterLimitAction || 'stay_non_connect',
+          afterLimitAction: cfg.afterLimitAction || poolStayAction,
           useAllAdvisors: ids.length === 0,
           advisorIds: ids,
           excludePreviousAdvisor: cfg.excludePreviousAdvisor !== false,
@@ -280,15 +286,20 @@ export default function LeadManagementView({
     }
     setSavingNcConfig(true)
     try {
-      const res = await api.saveNonConnectRecycleConfig({
-        enabled: ncConfigModal.enabled,
-        cronTimeIst: ncConfigModal.cronTimeIst || '09:00',
-        staleDays: Number(ncConfigModal.staleDays) || 7,
-        maxCycles: ncConfigModal.maxCycles === '' ? 0 : Number(ncConfigModal.maxCycles),
-        afterLimitAction: ncConfigModal.afterLimitAction || 'stay_non_connect',
-        advisorIds: ncConfigModal.useAllAdvisors ? [] : ncConfigModal.advisorIds,
-        excludePreviousAdvisor: ncConfigModal.excludePreviousAdvisor,
-      })
+      const targetPool = ncConfigModal.poolType || ncPoolType
+      const fallbackAction = targetPool === 'cold' ? 'stay_cold' : 'stay_non_connect'
+      const res = await api.saveNonConnectRecycleConfig(
+        {
+          enabled: ncConfigModal.enabled,
+          cronTimeIst: ncConfigModal.cronTimeIst || (targetPool === 'cold' ? '09:30' : '09:00'),
+          staleDays: Number(ncConfigModal.staleDays) || 7,
+          maxCycles: ncConfigModal.maxCycles === '' ? 0 : Number(ncConfigModal.maxCycles),
+          afterLimitAction: ncConfigModal.afterLimitAction || fallbackAction,
+          advisorIds: ncConfigModal.useAllAdvisors ? [] : ncConfigModal.advisorIds,
+          excludePreviousAdvisor: ncConfigModal.excludePreviousAdvisor,
+        },
+        targetPool
+      )
       showNotify?.('success', res.message || 'Recycle configuration saved')
       setNcConfigModal(null)
       loadNonConnectLeads()
@@ -302,13 +313,13 @@ export default function LeadManagementView({
   const handleManualRecycle = async ({ leadIds = null, runAutoRule = false } = {}) => {
     if (leadIds && leadIds.length === 0) return
     const confirmMsg = leadIds
-      ? `Recycle ${leadIds.length} selected Non-Connect lead(s) and re-allocate them to different active sales advisors as NEW LEAD?`
-      : `Run Auto-Recycle now for all Non-Connect leads older than ${ncData.summary?.staleDays || 7} day(s)?`
+      ? `Recycle ${leadIds.length} selected ${poolLabel} lead(s) and re-allocate them to different active sales advisors as NEW LEAD?`
+      : `Run Auto-Recycle now for all ${poolLabel} leads older than ${ncData.summary?.staleDays || 7} day(s)?`
     if (!window.confirm(confirmMsg)) return
 
     setNcRecycling(true)
     try {
-      const res = await api.triggerNonConnectRecycle({ leadIds, runAutoRule })
+      const res = await api.triggerNonConnectRecycle({ leadIds, runAutoRule }, ncPoolType)
       showNotify?.('success', res.message || `Recycled ${res.recycledCount || 0} lead(s)`)
       loadNonConnectLeads()
     } catch (err) {
@@ -1587,33 +1598,72 @@ export default function LeadManagementView({
               gap: 10,
             }}
           >
-            <div style={{ display: 'inline-flex', gap: 6, background: '#f1f5f9', padding: 4, borderRadius: 8 }}>
-              {[
-                { id: 'pool', label: `Not-Connect Pool (${ncData.summary?.totalNonConnectAll ?? 0})` },
-                { id: 'recycled', label: `Recycled from Non-Connect (${ncData.summary?.totalRecycledAll ?? 0})` },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setNcView(tab.id)
-                    setNcPage(1)
-                    setNcSelectedIds([])
-                  }}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: 6,
-                    border: 'none',
-                    background: ncView === tab.id ? '#0d9488' : 'transparent',
-                    color: ncView === tab.id ? '#fff' : '#334155',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {/* Pool Type Switcher: Non-Connect vs Cold */}
+              <div style={{ display: 'inline-flex', gap: 4, background: '#e2e8f0', padding: 3, borderRadius: 8 }}>
+                {[
+                  { id: 'non_connect', label: 'Non-Connect', activeBg: '#0d9488' },
+                  { id: 'cold', label: 'Cold Status', activeBg: '#0284c7' },
+                ].map(pt => (
+                  <button
+                    key={pt.id}
+                    type="button"
+                    onClick={() => {
+                      setNcPoolType(pt.id)
+                      setNcView('pool')
+                      setNcPage(1)
+                      setNcSelectedIds([])
+                    }}
+                    style={{
+                      padding: '5px 12px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: ncPoolType === pt.id ? pt.activeBg : 'transparent',
+                      color: ncPoolType === pt.id ? '#fff' : '#334155',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {pt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ display: 'inline-flex', gap: 6, background: '#f1f5f9', padding: 4, borderRadius: 8 }}>
+                {[
+                  {
+                    id: 'pool',
+                    label: `${isColdPool ? 'Cold Pool' : 'Not-Connect Pool'} (${ncData.summary?.totalNonConnectAll ?? 0})`,
+                  },
+                  {
+                    id: 'recycled',
+                    label: `Recycled from ${poolLabel} (${ncData.summary?.totalRecycledAll ?? 0})`,
+                  },
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setNcView(tab.id)
+                      setNcPage(1)
+                      setNcSelectedIds([])
+                    }}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 6,
+                      border: 'none',
+                      background: ncView === tab.id ? (isColdPool ? '#0284c7' : '#0d9488') : 'transparent',
+                      color: ncView === tab.id ? '#fff' : '#334155',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -1858,7 +1908,7 @@ export default function LeadManagementView({
                       <th>Course / Qualification</th>
                       <th>Source / Campaign</th>
                       <th>{ncView === 'pool' ? 'Current Advisor' : 'Previous → Current Advisor'}</th>
-                      <th>{ncView === 'pool' ? 'Days in Non-Connect' : 'Recycled At / Status'}</th>
+                      <th>{ncView === 'pool' ? `Days in ${poolLabel}` : 'Recycled At / Status'}</th>
                       <th>Cycles</th>
                       {ncView === 'pool' && <th style={{ textAlign: 'right' }}>Action</th>}
                     </tr>
@@ -2043,7 +2093,9 @@ export default function LeadManagementView({
             <div className="modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Settings size={16} color="#0d9488" />
-                <span style={{ fontWeight: 800 }}>Non-Connect Auto-Recycle Configuration</span>
+                <span style={{ fontWeight: 800 }}>
+                  {ncConfigModal.poolType === 'cold' ? 'Cold Status' : 'Non-Connect'} Auto-Recycle Configuration
+                </span>
               </div>
               <button type="button" className="modal-close-btn" onClick={() => setNcConfigModal(null)}>
                 <X size={16} />
@@ -2074,7 +2126,8 @@ export default function LeadManagementView({
                       Enable Daily Auto-Recycle Cron (IST)
                     </div>
                     <div style={{ fontSize: 11.5, color: '#64748b' }}>
-                      Automatically runs every day at the configured IST time (default 9:00 AM IST) to re-allocate stale NON-CONNECT leads to different active advisors as fresh NEW LEADs.
+                      Automatically runs every day at the configured IST time to re-allocate stale{' '}
+                      {ncConfigModal.poolType === 'cold' ? 'COLD' : 'NON-CONNECT'} leads to different active advisors as fresh NEW LEADs.
                     </div>
                   </div>
                 </label>
@@ -2092,7 +2145,7 @@ export default function LeadManagementView({
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   <label style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
-                    Recycle After (Days in Non-Connect)
+                    Recycle After (Days in {ncConfigModal.poolType === 'cold' ? 'Cold' : 'Non-Connect'})
                     <input
                       type="number"
                       min={1}
@@ -2132,7 +2185,9 @@ export default function LeadManagementView({
                       onChange={e => setNcConfigModal(prev => ({ ...prev, afterLimitAction: e.target.value }))}
                       style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12.5, fontWeight: 600 }}
                     >
-                      <option value="stay_non_connect">Stay in Non-Connect (Default)</option>
+                      <option value={ncConfigModal.poolType === 'cold' ? 'stay_cold' : 'stay_non_connect'}>
+                        Stay in {ncConfigModal.poolType === 'cold' ? 'Cold' : 'Non-Connect'} (Default)
+                      </option>
                       <option value="move_to_lost">Move to LOST</option>
                       <option value="remove_lead">To Be Removed (Delete Lead)</option>
                     </select>

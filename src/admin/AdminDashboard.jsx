@@ -301,6 +301,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
   const [userSearch, setUserSearch] = useState('')
   const [userRoleFilter, setUserRoleFilter] = useState('all') // 'all' | 'sales' | 'admin'
   const [showDisabledUsers, setShowDisabledUsers] = useState(false)
+  const usersReqIdRef = useRef(0)
   const [disabledUsersCount, setDisabledUsersCount] = useState(0)
   const [historyUserId, setHistoryUserId] = useState(null)
   const [showUserModal, setShowUserModal] = useState(false)
@@ -1495,6 +1496,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
     targetRole = userRoleFilter,
     targetSearch = userSearch
   ) => {
+    const reqId = ++usersReqIdRef.current
     setUsersLoading(true)
     try {
       const res = await api.getUsers({
@@ -1504,6 +1506,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
         role: targetRole,
         search: targetSearch,
       })
+      if (reqId !== usersReqIdRef.current) return
       if (res?.users) {
         setUsersList(res.users)
         setUsersTotalCount(res.totalCount ?? res.users.length)
@@ -1511,10 +1514,13 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
         setDisabledUsersCount(res.disabledCount ?? 0)
       }
     } catch (err) {
+      if (reqId !== usersReqIdRef.current) return
       console.error('Failed to load users:', err)
       showNotify('error', err.message || 'Failed to load staff users')
     } finally {
-      setUsersLoading(false)
+      if (reqId === usersReqIdRef.current) {
+        setUsersLoading(false)
+      }
     }
   }
 
@@ -2401,14 +2407,17 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       <div>
                         <div className="stage-stat-title" style={{ display: 'flex', alignItems: 'center' }}>
                           <span>Lead Conversion</span>
-                          <InfoHint text="Calculation: (Aggregate Business Counts ÷ Leads Assigned Counts) × 100" />
+                          <InfoHint text="Calculation: (Aggregate Business Counts ÷ Effective Assigned Leads [excl. Non-Prospect & Non-Connect]) × 100" />
                         </div>
                         <div className="stage-stat-value" style={{ color: '#0284c7', fontSize: 24 }}>
                           {leadConversionRate}%
                         </div>
                       </div>
                       <div className="stage-stat-sub" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 6 }}>
-                        <span><strong>{aggregateBusinessCount}</strong> business / <strong>{assignedCount}</strong> assigned</span>
+                        <span>
+                          <strong>{aggregateBusinessCount}</strong> business /{' '}
+                          <strong>{Math.max(0, assignedCount - (stats?.nonProspectCount || 0) - (stats?.nonConnectCount || 0))}</strong> eligible
+                        </span>
                         <ArrowRight size={12} style={{ color: '#94a3b8', flexShrink: 0 }} />
                       </div>
                     </div>
@@ -5091,6 +5100,7 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                       <button
                         type="button"
                         onClick={() => {
+                          setUsersList([])
                           setShowDisabledUsers(prev => !prev)
                           setUsersPage(1)
                         }}
@@ -5234,7 +5244,9 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                               </tr>
                             </thead>
                             <tbody>
-                              {usersList.map(u => (
+                              {usersList
+                                .filter(u => (showDisabledUsers ? u.active === false : u.active !== false))
+                                .map(u => (
                                 <tr
                                   key={u.id}
                                   onClick={() => u.role === 'sales' && setHistoryUserId(u.id)}
