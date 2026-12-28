@@ -71,7 +71,7 @@ export default function SalesDashboard({ user, onLogout, onUserUpdated }) {
 
   // Track active route: dashboard overview, personal queue, follow-up schedule, manager team view, public links, or sales reports
   const isDashboardView = location.pathname.startsWith('/dashboard') || location.pathname === '/'
-  const isTeamView = location.pathname.includes('/team')
+  const isTeamView = location.pathname === '/team' || location.pathname.startsWith('/team/')
   const isScheduleView = location.pathname.startsWith('/schedule')
   const isPublicLinksView = location.pathname.startsWith('/public-links')
   const isLeadManagementView = location.pathname.startsWith('/lead-management')

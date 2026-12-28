@@ -45,7 +45,7 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
       }
       if (reqRes?.success) {
         const onlyPauseReqs = (reqRes.requests || []).filter(
-          r => r.requestType === 'USER_PAUSE' || r.requestType === 'USER_RESUME'
+          r => r.requestType === 'USER_PAUSE' || r.requestType === 'USER_RESUME' || r.requestType === 'USER_DISABLE'
         )
         setPauseRequests(onlyPauseReqs)
       }
@@ -289,11 +289,45 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 4,
+                                marginRight: 6,
                               }}
                               title="Requires Admin approval"
                             >
                               {m.effectivePaused ? <PlayCircle size={13} /> : <PauseCircle size={13} />}
                               <span>{m.effectivePaused ? 'Req. Resume' : 'Req. Pause'}</span>
+                            </button>
+                          )}
+                          {m.active && (
+                            <button
+                              type="button"
+                              disabled={hasPendingReq}
+                              onClick={() =>
+                                setPauseModal({
+                                  member: m,
+                                  action: 'disable',
+                                  mode: 'immediate',
+                                  pauseStartDate: '',
+                                  pauseEndDate: '',
+                                  reason: '',
+                                })
+                              }
+                              style={{
+                                padding: '5px 10px',
+                                borderRadius: 6,
+                                border: '1px solid #fecaca',
+                                background: '#fef2f2',
+                                color: '#b91c1c',
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                cursor: hasPendingReq ? 'not-allowed' : 'pointer',
+                                opacity: hasPendingReq ? 0.6 : 1,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                              title="Request Admin to disable employee & return open leads to pool"
+                            >
+                              <span>Req. Disable</span>
                             </button>
                           )}
                         </td>
@@ -328,8 +362,18 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
                   {pauseRequests.map(r => (
                     <tr key={r._id}>
                       <td style={{ fontWeight: 700 }}>{r.targetUserName || r.leadName}</td>
-                      <td style={{ fontSize: 12, fontWeight: 700, color: r.requestType === 'USER_PAUSE' ? '#d97706' : '#059669' }}>
-                        {r.requestType === 'USER_PAUSE' ? 'Pause Allocation' : 'Resume Allocation'}
+                      <td
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: r.requestType === 'USER_PAUSE' ? '#d97706' : r.requestType === 'USER_DISABLE' ? '#dc2626' : '#059669',
+                        }}
+                      >
+                        {r.requestType === 'USER_PAUSE'
+                          ? 'Pause Allocation'
+                          : r.requestType === 'USER_DISABLE'
+                          ? 'Disable Account'
+                          : 'Resume Allocation'}
                       </td>
                       <td style={{ fontSize: 12 }}>
                         <div>{r.reason}</div>
@@ -489,7 +533,11 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
             <div className="modal-header" style={{ background: '#0f172a', color: '#fff', padding: '12px 16px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 15 }}>
-                  {pauseModal.action === 'pause' ? 'Request Counselor Pause' : 'Request Counselor Resume'}
+                  {pauseModal.action === 'pause'
+                    ? 'Request Counselor Pause'
+                    : pauseModal.action === 'disable'
+                    ? 'Request Employee Disable'
+                    : 'Request Counselor Resume'}
                 </h3>
                 <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>
                   {pauseModal.member.name} • Requires Admin approval
@@ -571,6 +619,8 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
                     placeholder={
                       pauseModal.action === 'pause'
                         ? 'e.g. On leave, training, high active backlog...'
+                        : pauseModal.action === 'disable'
+                        ? 'e.g. Resigned, offboarded, role ended...'
                         : 'e.g. Back from leave, ready to receive leads...'
                     }
                     style={{ width: '100%', padding: '7px 10px', marginTop: 4, borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12.5 }}

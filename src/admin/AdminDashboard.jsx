@@ -5476,38 +5476,38 @@ export default function AdminDashboard({ user, onLogout, onUserUpdated }) {
                                             <Edit2 size={12} />
                                             <span>Edit</span>
                                           </button>
+                                          {u.role === 'sales' && (
+                                            <button
+                                              type="button"
+                                              className="btn-pulse-secondary"
+                                              onClick={() => handleOpenPauseUser(u)}
+                                              style={{
+                                                fontSize: 11,
+                                                padding: '4px 9px',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: 4,
+                                                background: u.isPaused ? '#fef3c7' : '#f8fafc',
+                                                color: u.isPaused ? '#b45309' : '#334155',
+                                                borderColor: u.isPaused ? '#fde68a' : '#cbd5e1',
+                                              }}
+                                              title={u.isPaused ? 'Resume counselor round-robin allocation' : 'Pause counselor from receiving round-robin leads'}
+                                            >
+                                              {u.isPaused ? <Play size={12} /> : <Pause size={12} />}
+                                              <span>{u.isPaused ? 'Resume' : 'Pause'}</span>
+                                            </button>
+                                          )}
                                           {u.role !== 'admin' && (
-                                            <>
-                                              <button
-                                                type="button"
-                                                className="btn-pulse-secondary"
-                                                onClick={() => handleOpenPauseUser(u)}
-                                                style={{
-                                                  fontSize: 11,
-                                                  padding: '4px 9px',
-                                                  display: 'inline-flex',
-                                                  alignItems: 'center',
-                                                  gap: 4,
-                                                  background: u.isPaused ? '#fef3c7' : '#f8fafc',
-                                                  color: u.isPaused ? '#b45309' : '#334155',
-                                                  borderColor: u.isPaused ? '#fde68a' : '#cbd5e1',
-                                                }}
-                                                title={u.isPaused ? 'Resume counselor round-robin allocation' : 'Pause counselor from receiving round-robin leads'}
-                                              >
-                                                {u.isPaused ? <Play size={12} /> : <Pause size={12} />}
-                                                <span>{u.isPaused ? 'Resume' : 'Pause'}</span>
-                                              </button>
-                                              <button
-                                                type="button"
-                                                className="btn-pulse-danger"
-                                                onClick={() => handleOpenDisableUser(u)}
-                                                style={{ fontSize: 11, padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                                                title="Disable account login without deleting any lead data"
+                                            <button
+                                              type="button"
+                                              className="btn-pulse-danger"
+                                              onClick={() => handleOpenDisableUser(u)}
+                                              style={{ fontSize: 11, padding: '4px 9px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                                              title="Disable account login without deleting any lead data"
                                               >
                                                 <UserX size={12} />
                                                 <span>Disable</span>
                                               </button>
-                                            </>
                                           )}
                                         </>
                                       ) : (
