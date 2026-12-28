@@ -87,6 +87,7 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
           pauseModal.action === 'pause' && pauseModal.mode === 'scheduled' ? pauseModal.pauseStartDate || null : null,
         pauseEndDate:
           pauseModal.action === 'pause' && pauseModal.mode === 'scheduled' ? pauseModal.pauseEndDate || null : null,
+        assignmentAction: pauseModal.action === 'disable' ? (pauseModal.assignmentAction || 'pool') : '',
         reason: pauseModal.reason.trim(),
       })
       showNotify?.('success', res.message || 'Request submitted for Admin approval.')
@@ -306,6 +307,7 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
                                   member: m,
                                   action: 'disable',
                                   mode: 'immediate',
+                                  assignmentAction: 'pool',
                                   pauseStartDate: '',
                                   pauseEndDate: '',
                                   reason: '',
@@ -372,7 +374,7 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
                         {r.requestType === 'USER_PAUSE'
                           ? 'Pause Allocation'
                           : r.requestType === 'USER_DISABLE'
-                          ? 'Disable Account'
+                          ? `Disable Account (${r.assignmentAction === 'round-robin' ? 'Round-Robin' : 'Pool'})`
                           : 'Resume Allocation'}
                       </td>
                       <td style={{ fontSize: 12 }}>
@@ -549,6 +551,54 @@ export default function ManagerTeamManagementView({ showNotify = null }) {
             </div>
             <form onSubmit={handleSubmitPauseRequest}>
               <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {pauseModal.action === 'disable' && (
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+                      Assigned Open Leads ({pauseModal.member.activeCount ?? 0} active) — Where should they go?
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {[
+                        {
+                          id: 'pool',
+                          label: 'Return to System Pool (Unassigned)',
+                          desc: 'Admin or round-robin pool can assign them later',
+                        },
+                        {
+                          id: 'round-robin',
+                          label: 'Auto Round-Robin to Active Advisors',
+                          desc: 'Automatically distribute open leads evenly to active counselors',
+                        },
+                      ].map(opt => (
+                        <label
+                          key={opt.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: 8,
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            border: pauseModal.assignmentAction === opt.id ? '1.5px solid #dc2626' : '1px solid #e2e8f0',
+                            background: pauseModal.assignmentAction === opt.id ? '#fef2f2' : '#fff',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <input
+                            type="radio"
+                            name="disableRouting"
+                            checked={pauseModal.assignmentAction === opt.id}
+                            onChange={() => setPauseModal(prev => ({ ...prev, assignmentAction: opt.id }))}
+                            style={{ marginTop: 2 }}
+                          />
+                          <div>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>{opt.label}</div>
+                            <div style={{ fontSize: 11, color: '#64748b' }}>{opt.desc}</div>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {pauseModal.action === 'pause' && (
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Pause Type</div>

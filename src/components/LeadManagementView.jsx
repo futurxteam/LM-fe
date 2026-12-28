@@ -1128,6 +1128,16 @@ export default function LeadManagementView({
                                   : 'Resume Lead Allocation'}
                               </strong>{' '}
                               for <strong>{r.targetUserName || r.leadName}</strong>
+                              {r.requestType === 'USER_DISABLE' && (
+                                <div style={{ fontSize: 11, color: '#334155', marginTop: 2 }}>
+                                  Open Leads Action:{' '}
+                                  <strong>
+                                    {r.assignmentAction === 'round-robin'
+                                      ? 'Auto Round-Robin to Active Advisors'
+                                      : 'Return to System Pool (Unassigned)'}
+                                  </strong>
+                                </div>
+                              )}
                               {(r.pauseStartDate || r.pauseEndDate) && (
                                 <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
                                   Schedule:{' '}
